@@ -1,0 +1,2794 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Painel Cartão Manutenção · Supabase Database Explorer</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* ==========================================================================
+           Variáveis de Tema e Reset
+           ========================================================================== */
+        :root {
+            --accent: #35d39a;
+            --accent-text: #06251a;
+            --thead: #1b2d45;
+            --bg: #0a1220;
+            --panel: #111d2f;
+            --panel2: #182840;
+            --line: #2b3e58;
+            --text: #e7eef8;
+            --muted: #91a3bb;
+            --green: #35d39a;
+            --red: #f87186;
+            --gold: #f6c85f;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font: 14px/1.45 Inter, Segoe UI, Arial, sans-serif;
+        }
+
+        button, input, select, textarea { font: inherit; }
+
+        button {
+            cursor: pointer;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            padding: 9px 12px;
+            background: var(--accent);
+            color: var(--accent-text);
+            font-weight: 650;
+        }
+
+        button:disabled { opacity: .45; cursor: not-allowed; }
+
+        .btn2 {
+            background: #243750;
+            color: var(--text);
+            border-color: #3b506d;
+        }
+
+        .btn-danger {
+            background: #542635;
+            color: #ffdce3;
+            border-color: #814253;
+        }
+
+        .btn-small { padding: 6px 9px; font-size: 12px; }
+
+        /* ==========================================================================
+           Layout Principal
+           ========================================================================== */
+        header {
+            height: 58px;
+            background: #0e192a;
+            border-bottom: 1px solid var(--line);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0 16px;
+            position: sticky;
+            top: 0;
+            z-index: 20;
+        }
+
+        .brand {
+            font-weight: 750;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .logo {
+            width: 31px;
+            height: 31px;
+            border-radius: 9px;
+            background: #153e35;
+            color: var(--accent);
+            display: grid;
+            place-items: center;
+        }
+
+        #menuToggle {
+            background: #1d3048;
+            color: var(--text);
+            border-color: #354b67;
+            font-size: 18px;
+            padding: 5px 10px;
+        }
+
+        .status {
+            margin-left: auto;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        html, body { height: 100%; }
+        body { overflow: hidden; }
+
+        .app {
+            display: flex;
+            height: calc(100vh - 58px);
+            height: calc(100dvh - 58px);
+            min-height: 0;
+        }
+
+        .sidebar {
+            width: var(--side-w, 310px);
+            flex: 0 0 var(--side-w, 310px);
+            background: #0e192a;
+            border-right: 1px solid var(--line);
+            padding: 14px;
+            overflow: auto;
+        }
+
+        body.collapsed .sidebar {
+            width: 0;
+            flex-basis: 0;
+            padding: 0;
+            border: 0;
+            overflow: hidden;
+        }
+
+        .side-section {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 11px;
+            padding: 13px;
+            margin-bottom: 12px;
+        }
+
+        .side-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 11px;
+            color: #b9c9dc;
+            margin: 0 0 5px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            min-width: 0;
+            background: #0a1525;
+            color: var(--text);
+            border: 1px solid #354b67;
+            border-radius: 7px;
+            padding: 9px 10px;
+            outline: none;
+        }
+
+        input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+        .field { margin-bottom: 9px; }
+
+        .conn-actions { display: flex; gap: 7px; }
+        .conn-actions button { flex: 1; }
+
+        .small-note { font-size: 11px; color: var(--muted); margin-top: 9px; }
+
+        .warning {
+            font-size: 11px;
+            color: #f8df9c;
+            background: #302b19;
+            border-left: 3px solid var(--gold);
+            padding: 9px;
+            border-radius: 6px;
+            margin-top: 10px;
+        }
+
+        #tableList {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            max-height: calc(100vh - 390px);
+            overflow: auto;
+        }
+
+        .table-item {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            gap: 7px;
+            text-align: left;
+            background: transparent;
+            color: #cbd8e8;
+            border: 1px solid transparent;
+            padding: 9px;
+            border-radius: 7px;
+        }
+
+        .table-item:hover, .table-item.active {
+            background: #1a2e47;
+            border-color: #38516f;
+        }
+
+        .table-item small { color: var(--muted); font-weight: 400; }
+
+        .workspace {
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #message {
+            display: none;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            white-space: pre-line;
+            max-height: 34vh;
+            overflow: auto;
+        }
+
+        .info-big {
+            font-size: 16px;
+            font-weight: 700;
+            color: #ffd84d;
+            background: #ffd84d1f;
+            border: 1px solid #ffd84d66;
+            border-left: 6px solid #ffd84d;
+            border-radius: 8px;
+            padding: 7px 14px;
+            margin: 4px 0 10px;
+            letter-spacing: .2px;
+        }
+
+        .table-meta { font-size: 13px; font-weight: 600; color: #ffd84d; margin-top: 3px; }
+        .table-toolbar .panel-badge { font-size: 13px; padding: 5px 14px; }
+
+
+
+        #message.error {
+            display: block;
+            background: #391f2a;
+            border: 1px solid #744052;
+            color: #ffd0da;
+        }
+
+        #message.ok {
+            display: block;
+            background: #12372d;
+            border: 1px solid #28664f;
+            color: #b9f6dc;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 11px;
+            padding: 14px;
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            overflow: auto;
+        }
+
+        .panel.table-mode {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .empty {
+            min-height: 65vh;
+            display: grid;
+            place-items: center;
+            text-align: center;
+            color: var(--muted);
+        }
+
+        .empty b {
+            display: block;
+            color: var(--text);
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+
+        .table-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .table-title { font-size: 21px; font-weight: 800; line-height: 1.2; }
+
+        .muted { color: var(--muted); font-size: 11px; }
+
+        .actions { display: flex; gap: 7px; flex-wrap: wrap; }
+
+        .table-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
+            overflow: auto;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            overscroll-behavior: contain;
+        }
+
+        table {
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 12px;
+            white-space: nowrap;
+            table-layout: fixed;
+        }
+
+        th, td {
+            border-right: 1px solid #293b53;
+            border-bottom: 1px solid #293b53;
+            padding: 0 9px;
+            height: 36px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        th {
+            position: sticky;
+            top: 0;
+            background: var(--thead);
+            color: #d3e1f1;
+            text-align: left;
+            z-index: 3;
+            height: 40px;
+        }
+
+        th .th-inner {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            justify-content: space-between;
+            padding-right: 6px;
+        }
+
+        th .col-resizer {
+            position: absolute;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            width: 9px;
+            z-index: 8;
+            cursor: col-resize;
+            touch-action: none;
+        }
+
+        th .col-resizer:hover,
+        th .col-resizer:focus-visible,
+        body.resizing-column th .col-resizer:active { background: #48a8ff66; }
+
+        body.resizing-column, body.resizing-column * { user-select: none; cursor: col-resize !important; }
+
+        td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+        tr.spacer td { padding: 0; border: 0; height: auto; background: transparent !important; }
+
+        col { width: 190px; }
+
+        th .th-name {
+            cursor: pointer;
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        th .th-tools { display: flex; align-items: center; gap: 3px; }
+
+        .filter-btn {
+            background: #263c58;
+            color: #cfe1f5;
+            border: 1px solid #405a78;
+            padding: 3px 6px;
+            font-size: 12px;
+            border-radius: 5px;
+        }
+
+        .filter-btn.active {
+            background: #72551b;
+            color: #ffe7a6;
+            border-color: #d2a43e;
+        }
+
+        .sort-ind { color: var(--gold); font-size: 11px; }
+
+        td { color: #dbe5f1; }
+
+        tbody tr:hover td { background: #172a42; }
+
+        .null { color: #778aa4; font-style: italic; }
+
+        .row-check { width: 15px; height: 15px; accent-color: var(--accent); }
+
+        .check-col {
+            position: sticky;
+            left: 0;
+            background: #15253a;
+            z-index: 2;
+            padding: 0;
+            text-align: center;
+        }
+
+        th.check-col { z-index: 5; background: #203650; }
+
+        .row-actions { display: flex; gap: 5px; }
+
+        .icon-btn {
+            padding: 4px 7px;
+            background: #263c58;
+            color: #e5effb;
+            border: 1px solid #405a78;
+        }
+
+        .icon-btn.delete {
+            background: #4b2632;
+            color: #ffd9df;
+            border-color: #784151;
+        }
+
+        .filter-pop {
+            position: fixed;
+            z-index: 100;
+            background: #142238;
+            border: 1px solid #48617f;
+            border-radius: 10px;
+            padding: 12px;
+            width: 265px;
+            box-shadow: 0 14px 40px #0009;
+            color: var(--text);
+        }
+
+        .filter-pop .pop-head { font-weight: 700; margin-bottom: 8px; }
+        .filter-pop .pop-actions { display: flex; gap: 6px; margin: 8px 0; }
+        .filter-pop .pop-actions button { flex: 1; }
+
+        .filter-options {
+            max-height: 220px;
+            overflow: auto;
+            border: 1px solid #30445f;
+            border-radius: 7px;
+            padding: 6px;
+            margin-top: 8px;
+        }
+
+        .filter-option {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 4px;
+            font-size: 12px;
+        }
+
+        .filter-option input { width: auto; }
+
+        .filter-foot {
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+            margin-top: 9px;
+        }
+
+        .filter-foot button { flex: 1; }
+
+        .pager {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .pager-right { display: flex; gap: 7px; }
+
+        #editModal, #confirmModal, #clearModal, #uploadModal, #rowModal, #bulkModal, #infoModal, #sqlModal {
+            position: fixed;
+            inset: 0;
+            background: #0009;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        #editModal { z-index: 200; }
+        #confirmModal { z-index: 210; }
+        #clearModal { z-index: 220; }
+        #uploadModal { z-index: 205; }
+        #rowModal, #bulkModal { z-index: 206; }
+        #infoModal { z-index: 207; }
+        #sqlModal { z-index: 208; }
+
+        .modal {
+            background: #142238;
+            border: 1px solid #425976;
+            border-radius: 12px;
+            padding: 18px;
+            width: min(760px, 96vw);
+            max-height: 90vh;
+            overflow: auto;
+        }
+
+        .modal h3 { margin: 0 0 12px; }
+
+        .edit-error { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #391f2a; border: 1px solid #744052; color: #ffd0da; font-size: 14px; font-weight: 600; white-space: pre-line; }
+        body.theme-light .edit-error { background: #ffe8ec; color: #8a1f36; border-color: #e5a3b0; }
+
+        .edit-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .edit-field textarea { min-height: 70px; resize: vertical; }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+        .panel-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 5px 13px;
+            border-radius: 999px;
+            background: var(--proj, var(--accent));
+            color: var(--proj-text, var(--accent-text));
+            font-weight: 800;
+            font-size: 12px;
+            letter-spacing: .4px;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .panel-heading {
+            font-size: 22px;
+            font-weight: 800;
+            margin-bottom: 6px;
+            color: var(--proj, var(--accent));
+        }
+
+        .theme-switcher { display: flex; align-items: center; gap: 8px; }
+        .theme-dot { width: 24px; height: 24px; min-width: 24px; padding: 0; border-radius: 50%; border: 2px solid #4a6280; }
+        .theme-dot.light { background: #f3f6fa; }
+        .theme-dot.dark { background: #0a1220; }
+        .theme-dot.blue { background: #1f5aa8; }
+        .theme-dot.blueblack { background: linear-gradient(135deg, #4f8cff 50%, #070b12 50%); }
+        .theme-dot[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+
+        /* ==========================================================================
+           Temas
+           ========================================================================== */
+        body.theme-faed { --accent: #4da3ff; --accent-text: #04172e; --thead: #1f5aa8; --line: #2b4766; }
+        body.theme-faed .logo { background: #12335c; }
+        body.theme-faed header { border-bottom: 2px solid #2f78d0; }
+        body.theme-faed th.check-col { background: #1f5aa8; }
+        body.theme-faed th { color: #fff; }
+        body.theme-faed .table-item:hover, body.theme-faed .table-item.active { background: #16345a; border-color: #2f78d0; }
+        body.theme-faed .filter-btn { background: #2a6bc0; border-color: #5a9be6; color: #fff; }
+        body.theme-faed .side-section { border-color: #2b4766; }
+
+        body.theme-blue { --accent: #4da3ff; --accent-text: #04172e; --thead: #1f5aa8; --line: #2b4766; }
+        body.theme-blue .logo { background: #12335c; }
+        body.theme-blue header { border-bottom: 2px solid #2f78d0; }
+        body.theme-blue th.check-col { background: #1f5aa8; }
+        body.theme-blue th { color: #fff; }
+        body.theme-blue .table-item:hover, body.theme-blue .table-item.active { background: #16345a; border-color: #2f78d0; }
+        body.theme-blue .filter-btn { background: #2a6bc0; border-color: #5a9be6; color: #fff; }
+        body.theme-blue .side-section { border-color: #2b4766; }
+
+        body.theme-blueblack {
+            --accent: #4f8cff;
+            --accent-text: #071226;
+            --thead: #152a49;
+            --bg: #070b12;
+            --panel: #0d1420;
+            --panel2: #131e2d;
+            --line: #26374d;
+            --text: #edf4ff;
+            --muted: #8ea2bd;
+            --green: #43d9a4;
+            --red: #ff718a;
+            --gold: #ffd166;
+        }
+        body.theme-blueblack header, body.theme-blueblack .sidebar { background: #080e18; }
+        body.theme-blueblack input, body.theme-blueblack select, body.theme-blueblack textarea { background: #080f1b; }
+        body.theme-blueblack .table-item:hover, body.theme-blueblack .table-item.active { background: #142742; border-color: #315b91; }
+        body.theme-blueblack .btn2, body.theme-blueblack .filter-btn, body.theme-blueblack .icon-btn { background: #172944; color: #e6f0ff; border-color: #345273; }
+        body.theme-blueblack th.check-col { background: #193255; }
+        body.theme-blueblack .filter-pop, body.theme-blueblack .modal { background: #111c2b; }
+
+        body.theme-light {
+            --accent: #167a57;
+            --accent-text: #fff;
+            --thead: #dce8f4;
+            --bg: #f3f6fa;
+            --panel: #fff;
+            --panel2: #f2f6fb;
+            --line: #d6dfeb;
+            --text: #172337;
+            --muted: #62738a;
+            --green: #16885e;
+            --red: #c63855;
+            --gold: #9b6a00;
+            background: var(--bg);
+            color: var(--text);
+        }
+        body.theme-light header, body.theme-light .sidebar { background: #fff; }
+        body.theme-light input, body.theme-light select, body.theme-light textarea { background: #f8fafc; color: var(--text); border-color: #c9d5e3; }
+        body.theme-light .table-item { color: #34445b; }
+        body.theme-light .table-item:hover, body.theme-light .table-item.active { background: #eaf1f8; border-color: #bdcddd; }
+        body.theme-light th { color: #26374d; }
+        body.theme-light td { color: #26374d; }
+        body.theme-light th, body.theme-light td { border-color: #dce4ee; }
+        body.theme-light tbody tr:hover td { background: #f2f6fb; }
+        body.theme-light .check-col { background: #edf3f9; }
+        body.theme-light th.check-col { background: #dce8f4; }
+        body.theme-light .btn2, body.theme-light .filter-btn, body.theme-light .icon-btn { background: #e8eef5; color: #25364c; border-color: #cbd6e3; }
+        body.theme-light .filter-pop, body.theme-light .modal { background: #fff; color: #172337; border-color: #cbd6e3; }
+        body.theme-light .filter-options { border-color: #d6dfeb; }
+        body.theme-light .info-big, body.theme-light .table-meta { color: #7a5200; }
+        body.theme-light .info-big { background: #fff1b8; border-color: #e0b000; }
+        body.theme-light .warning { color: #684d12; background: #fff8df; }
+
+        /* Cor de cada painel (botão do topo, título e linha do cabeçalho) */
+        body[data-project="manutencao"] { --proj: #35d39a; --proj-text: #06251a; }
+        body[data-project="faed"]       { --proj: #4da3ff; --proj-text: #04172e; }
+        body[data-project="pnae"]       { --proj: #f6c85f; --proj-text: #2b1d00; }
+        body[data-project] header { border-bottom: 2px solid var(--proj); }
+
+        /* ==========================================================================
+           Responsividade
+           ========================================================================== */
+        @media (max-width: 760px) {
+            .sidebar { width: var(--side-w, 285px); flex-basis: var(--side-w, 285px); }
+            .workspace { padding: 9px; }
+            .edit-grid { grid-template-columns: 1fr; }
+            .table-toolbar { align-items: flex-start; }
+            .actions button { padding: 7px 8px; font-size: 11px; }
+            header { gap: 7px; padding: 0 9px; }
+            .brand { font-size: 12px; gap: 5px; }
+            .theme-switcher { gap: 5px; }
+            .theme-dot { width: 22px; height: 22px; min-width: 22px; }
+            .status { font-size: 10px; }
+        }
+
+        @media (max-width: 540px) {
+            header .panel-badge, header .status { display: none; }
+            .brand { max-width: 125px; overflow: hidden; white-space: nowrap; font-size: 11px; }
+            .sidebar {
+                width: 85vw;
+                flex-basis: 85vw;
+                position: fixed;
+                top: 58px;
+                bottom: 0;
+                z-index: 15;
+                box-shadow: 10px 0 30px #0007;
+            }
+            body.collapsed .sidebar { width: 0; flex-basis: 0; }
+            .workspace { padding: 8px; }
+            .table-title { font-size: 17px; }
+            .info-big { font-size: 14px; padding: 6px 10px; }
+            .theme-switcher { margin-left: auto; }
+            .panel-badge { font-size: 10px; padding: 4px 8px; }
+        }
+
+        /* Lista de validação de links */
+        #linkList { display:flex; flex-direction:column; gap:4px; max-height:420px; overflow:auto; margin-top:9px; }
+        .link-item { display:flex; align-items:flex-start; gap:8px; padding:7px 8px; border:1px solid transparent; border-radius:7px; }
+        .link-item:hover { background:#1a2e47; border-color:#38516f; }
+        .link-item input[type=checkbox] { width:auto; margin:3px 0 0; flex:0 0 auto; accent-color:var(--accent); }
+        .link-item .li-body { min-width:0; flex:1; }
+        .link-item .li-name { font-weight:650; color:#cbd8e8; word-break:break-all; }
+        .link-item.ok .li-name { color:var(--green); }
+        .link-item a { display:block; font-size:11px; color:var(--accent); word-break:break-all; text-decoration:none; }
+        .link-item a:hover { text-decoration:underline; }
+        .link-item .li-private { font-size:11px; color:var(--gold); }
+        .link-bar { display:flex; gap:6px; margin-top:8px; }
+        .link-bar button { flex:1; }
+        .link-progress { height:5px; background:#0a1525; border-radius:3px; margin-top:9px; overflow:hidden; }
+        .link-progress > div { height:100%; width:0; background:var(--accent); transition:width .2s; }
+
+        /* Seção recolhível (vermelha) */
+        .link-section { background:#b3122b; border-color:#d9435a; color:#fff; }
+        .link-section > summary { list-style:none; cursor:pointer; margin-bottom:0; gap:8px; justify-content:flex-start; user-select:none; color:#fff; }
+        .link-section > summary::-webkit-details-marker { display:none; }
+        .link-section[open] > summary { margin-bottom:12px; }
+        .link-section .ls-arrow { display:inline-block; transition:transform .15s; font-size:15px; }
+        .link-section[open] .ls-arrow { transform:rotate(90deg); }
+        .link-section .ls-count { margin-left:auto; font-size:12px; font-weight:600; background:rgba(0,0,0,.25); padding:2px 8px; border-radius:10px; }
+        .link-section input[type=text], .link-section #linkSearch { background:#8f0d22; border-color:#e8798a; color:#fff; }
+        .link-section #linkSearch::placeholder { color:#f3b8c1; }
+        .link-section .btn2 { background:#8f0d22; color:#fff; border-color:#e8798a; }
+        .link-section .link-progress { background:#7a0b1d; }
+        .link-section .link-progress > div { background:#fff; }
+        .link-section .link-item:hover { background:#c9304a; border-color:#f09aa8; }
+        .link-section .link-item .li-name { color:#fff; }
+        .link-section .link-item.ok { background:rgba(0,0,0,.22); }
+        .link-section .link-item.ok .li-name { color:#fff; text-decoration:line-through; text-decoration-thickness:1px; }
+        .link-section .link-item a { color:#fff; text-decoration:underline; opacity:.9; }
+        .link-section .link-item .li-private { color:#ffe9a8; }
+        .link-section .link-item input[type=checkbox] { accent-color:#fff; }
+        .link-section .small-note, .link-section .muted { color:#ffd6dc; }
+
+        /* Ações por tabela */
+        .sb-action { display:flex; align-items:center; gap:6px; padding:5px 8px; border:1px solid #8a3347; border-radius:8px; background:#2a1620; }
+        .sb-action label { margin:0; font-size:12px; font-weight:700; color:#ffd0da; white-space:nowrap; }
+        .sb-action select { width:auto; min-width:190px; padding:7px 8px; }
+        body.theme-light .sb-action { background:#fff1f3; border-color:#e5a3b0; }
+        body.theme-light .sb-action label { color:#8a1f36; }
+
+        .info-table { border-collapse:collapse; font-size:13px; width:100%; }
+        .info-table th, .info-table td { padding:6px 9px; border-bottom:1px solid #2c3f58; text-align:left; vertical-align:top; }
+        .info-table th { position:sticky; top:0; background:#142238; }
+        body.theme-light .info-table th { background:#fff; }
+        body.theme-light .info-table th, body.theme-light .info-table td { border-color:#dbe3ec; }
+        .sql-area { width:100%; min-height:120px; font-family:ui-monospace,Consolas,monospace; font-size:13px; resize:vertical; }
+        .sql-result { overflow:auto; max-height:300px; margin-top:10px; border:1px solid #425976; border-radius:8px; }
+        .sql-result table { border-collapse:collapse; font-size:12px; width:max-content; min-width:100%; }
+        .sql-result th, .sql-result td { padding:4px 8px; border-bottom:1px solid #2c3f58; white-space:nowrap; text-align:left; max-width:360px; overflow:hidden; text-overflow:ellipsis; }
+        .sql-result th { position:sticky; top:0; background:#142238; }
+        body.theme-light .sql-result, body.theme-light .sql-result th, body.theme-light .sql-result td { border-color:#cbd6e3; }
+        body.theme-light .sql-result th { background:#fff; }
+        .modal .row-inline label { margin:0; }
+
+        .pending-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 8px; padding:9px 12px; border-radius:9px; background:#4a3a0f; border:1px solid #b8912a; color:#ffe9a8; font-weight:600; font-size:14px; }
+        .pending-bar .pb-text { flex:1; min-width:200px; }
+        body.theme-light .pending-bar { background:#fff5d6; color:#7a5a00; border-color:#e3c15c; }
+
+        /* Formulário de upload: janela móvel, sem bloquear a tela */
+        #uploadModal { background: transparent !important; pointer-events: none; align-items: flex-start; justify-content: flex-start; padding: 0; }
+        #uploadModal .modal { pointer-events: auto; position: fixed; left: 0; top: 0; width: min(620px, 96vw); max-height: 88vh; resize: both; overflow: auto; box-shadow: 0 14px 44px #000b; }
+        .drag-handle { cursor: move; user-select: none; touch-action: none; margin: -6px -6px 10px; padding: 8px; border-radius: 8px; background: rgba(127,127,127,.14); }
+        /* Tabela de preparação (ao vivo) */
+        .stage { display: none; flex: 0 0 auto; overflow: auto; margin-bottom: 10px; background: var(--panel); border: 1px solid var(--green); border-radius: 11px; padding: 10px 12px; }
+        .stage-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+        .stage-head .st-title { flex: 1; min-width: 220px; font-weight: 700; }
+        .stage-head .st-title small { display: block; font-weight: 400; color: var(--muted); }
+        .stage-grid { overflow: auto; border: 1px solid var(--line); border-radius: 8px; max-height: calc(42vh - 100px); }
+        .stage-grid table { border-collapse: collapse; font-size: 12px; width: max-content; min-width: 100%; }
+        .stage-grid th, .stage-grid td { padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: left; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+        .stage-grid th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+        .stage-grid th.off { color: var(--muted); font-weight: 400; }
+        .stage-grid th small { display: block; font-weight: 400; color: var(--green); }
+        .stage-grid th.off small { color: var(--muted); }
+        .stage-grid td.off { color: var(--muted); opacity: .45; }
+        .stage-grid .flash { animation: stageFlash 1.6s ease-out; }
+        @keyframes stageFlash { 0% { background: #35d39a99; } 100% { background: transparent; } }
+        .map-box { border: 1px solid transparent; border-radius: 8px; padding: 6px; }
+        .map-box.applied { border-color: var(--green); background: rgba(53,211,154,.09); }
+        .map-box.dirty { border-color: #d9a62b; background: rgba(217,166,43,.09); }
+        .map-box .mb-row { display: flex; gap: 6px; }
+        .map-box .mb-row select { flex: 1; min-width: 0; }
+        .map-box .mb-row button { flex: 0 0 auto; white-space: nowrap; }
+
+        .staged-row td { background: rgba(217,166,43,.18) !important; color: #ffe9a8; }
+        .staged-row td.off { opacity: .4; }
+        .staged-row td.flash { animation: stageFlash 1.6s ease-out; }
+        .staged-row .check-col { color: #ffd45a; font-weight: 700; text-align: center; }
+        .staged-tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 9px; background: #b8912a; color: #2b1d00; }
+        body.theme-light .staged-row td { background: #fff1c2 !important; color: #6a4b00; }
+        .map-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; margin-top:8px; }
+        .map-grid label { font-size:12px; }
+        .map-grid select { width:100%; }
+        .up-step { margin-top:14px; padding-top:12px; border-top:1px solid #425976; }
+        .up-step h4 { margin:0 0 6px; font-size:14px; }
+        .up-preview { overflow:auto; max-height:170px; margin-top:8px; border:1px solid #425976; border-radius:8px; }
+        .up-preview table { border-collapse:collapse; font-size:12px; width:max-content; min-width:100%; }
+        .up-preview th, .up-preview td { padding:4px 8px; border-bottom:1px solid #2c3f58; white-space:nowrap; text-align:left; }
+        .up-progress { height:8px; background:#0a1525; border-radius:4px; overflow:hidden; margin-top:10px; display:none; }
+        .up-progress > div { height:100%; width:0; background:var(--green); transition:width .15s; }
+        .row-inline { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+        .row-inline input[type=number] { width:90px; }
+        .row-inline input[type=checkbox] { width:auto; }
+        body.theme-light .up-preview, body.theme-light .up-step { border-color:#cbd6e3; }
+        body.theme-light .up-preview th, body.theme-light .up-preview td { border-color:#dbe3ec; }
+        @media (max-width:700px){ .map-grid { grid-template-columns:1fr; } }
+
+        /* Redimensionar menu lateral */
+        #sideResizer { flex:0 0 7px; cursor:col-resize; background:transparent; position:relative; z-index:12; touch-action:none; margin-left:-3px; margin-right:-3px; }
+        #sideResizer::after { content:""; position:absolute; top:0; bottom:0; left:3px; width:1px; background:var(--line); transition:background .15s, width .15s, left .15s; }
+        #sideResizer:hover::after, #sideResizer:focus-visible::after, body.resizing-side #sideResizer::after { background:var(--accent); width:3px; left:2px; }
+        #sideResizer:focus-visible { outline:none; }
+        body.collapsed #sideResizer { display:none; }
+        body.resizing-side { cursor:col-resize; user-select:none; }
+        body.resizing-side iframe { pointer-events:none; }
+        @media (max-width:540px){ #sideResizer { display:none; } }
+    </style>
+</head>
+<body>
+<header>
+    <button id="menuToggle" onclick="toggleMenu()" title="Mostrar/recolher menu">☰</button>
+    <div class="brand"><span class="logo">▦</span>Supabase / Database Explorer</div>
+    <span class="panel-badge" id="panelBadge">Painel Cartão Manutenção</span>
+    <div class="status" id="topStatus">Desconectado</div>
+    <div class="theme-switcher" role="group" aria-label="Tema visual">
+        <button type="button" class="theme-dot light" aria-label="Tema claro" title="Tema claro" aria-pressed="false" onclick="setTheme('light')"></button>
+        <button type="button" class="theme-dot dark" aria-label="Tema escuro" title="Tema escuro" aria-pressed="true" onclick="setTheme('dark')"></button>
+        <button type="button" class="theme-dot blue" aria-label="Tema azul" title="Tema azul" aria-pressed="false" onclick="setTheme('blue')"></button>
+        <button type="button" class="theme-dot blueblack" aria-label="Tema azul e preto" title="Tema azul e preto" aria-pressed="false" onclick="setTheme('blueblack')"></button>
+    </div>
+</header>
+
+<div class="app">
+    <aside class="sidebar">
+        <section class="side-section">
+            <div class="side-title">Conexão do projeto <span class="muted">SUPABASE</span></div>
+            <div class="field">
+                <label for="projectSelect">Projeto / sistema</label>
+                <select id="projectSelect" onchange="switchProject()">
+                    <option value="manutencao">Manutenção</option>
+                    <option value="faed">FAED</option>
+                    <option value="pnae">PNAE</option>
+                </select>
+            </div>
+            <div class="field"><label for="projectUrl">URL do projeto</label><input id="projectUrl" value="" readonly></div>
+            <div class="field"><label for="anonKey">Chave pública (publishable)</label><input id="anonKey" type="password" value="" readonly></div>
+            <div class="field"><label for="userEmail">E-mail</label><input id="userEmail" type="email" placeholder="E-mail cadastrado"></div>
+            <div class="field"><label for="userPassword">Senha</label><input id="userPassword" type="password" placeholder="Senha do Supabase Auth"></div>
+            <div class="conn-actions">
+                <button id="connectBtn" onclick="connect()">Conectar</button>
+                <button class="btn2" onclick="logout()">Sair</button>
+            </div>
+            <div class="small-note">Use um usuário cadastrado no Authentication → Users do projeto selecionado. Cada projeto possui usuários e permissões próprios.</div>
+            <div class="warning">Não use service_role, senha do banco ou Personal Access Token. Edição e exclusão dependem das permissões RLS configuradas no Supabase.</div>
+        </section>
+
+        <section class="side-section">
+            <div class="side-title">Projetos configurados <span class="muted">URLs</span></div>
+            <div class="field"><label>Manutenção — URL</label><input value="https://vsubudeifwpdzxwoayij.supabase.co" readonly></div>
+            <div class="field"><label>FAED e PNAE — URL (mesmo projeto)</label><input value="https://sdspabeqnvqkejlrkrcm.supabase.co" readonly></div>
+            <div class="small-note">A URL e a chave usadas na conexão são as do projeto escolhido em "Projeto / sistema". FAED e PNAE compartilham o mesmo projeto: tabelas com "pnae" no nome aparecem só no Painel Cartão PNAE; todas as outras, no Painel Cartão FAED.</div>
+        </section>
+
+        <section class="side-section">
+            <div class="side-title">Tabelas <span class="muted" id="tableCount">0</span></div>
+            <input id="tableSearch" placeholder="Localizar tabela..." oninput="renderTableList()">
+            <div style="display:flex;gap:6px;margin-top:8px">
+                <input id="manualTable" placeholder="Abrir tabela pelo nome..." onkeydown="if(event.key==='Enter')openManual()">
+                <button class="btn-small" onclick="openManual()" style="flex:0 0 auto">Abrir</button>
+            </div>
+            <div class="small-note" style="margin-top:6px">
+                <a href="#" onclick="showSqlHelp();return false" style="color:var(--accent)">Instalar funções SQL no projeto</a>
+            </div>
+            <div id="tableList" style="margin-top:9px"><div class="muted">Conecte para carregar.</div></div>
+        </section>
+
+        <details class="side-section link-section">
+            <summary class="side-title"><span class="ls-arrow">▸</span> <span class="ls-name">Validação de links</span> <span class="ls-count" id="linkCount">0/39</span></summary>
+            <input id="linkSearch" placeholder="Localizar link..." oninput="renderLinks()">
+            <div class="link-bar">
+                <button class="btn2 btn-small" onclick="openAllLinks()" title="Abre todos os links em novas abas (permita pop-ups)">Abrir todos</button>
+                <button class="btn2 btn-small" onclick="markAllLinks(true)">Marcar todos</button>
+                <button class="btn2 btn-small" onclick="markAllLinks(false)">Limpar</button>
+            </div>
+            <div class="link-progress"><div id="linkBar"></div></div>
+            <div id="linkList"></div>
+            <div class="small-note">Abra cada link e marque a caixa quando estiver funcionando. O progresso fica salvo neste navegador.</div>
+        </details>
+    </aside>
+    <div id="sideResizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar menu lateral" title="Arraste para redimensionar · duplo clique para restaurar" tabindex="0"></div>
+
+    <main class="workspace">
+        <div id="message"></div>
+        <section class="stage" id="stagePanel"></section>
+        <section class="panel" id="mainPanel">
+            <div class="empty">
+                <div><b>Nenhuma tabela selecionada</b>Conecte o projeto e escolha uma tabela no menu lateral.</div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<div id="editModal">
+    <div class="modal">
+        <h3 id="editTitle">Editar registro</h3>
+        <div id="editFields" class="edit-grid"></div>
+        <div id="editError" class="edit-error"></div>
+        <div class="modal-actions">
+            <button class="btn2" onclick="closeEdit()">Cancelar</button>
+            <button onclick="saveEdit()">Salvar alterações</button>
+        </div>
+    </div>
+</div>
+
+<div id="confirmModal">
+    <div class="modal" style="width:min(420px,95vw)">
+        <h3>Excluir registro?</h3>
+        <p id="confirmText">Esta ação não pode ser desfeita.</p>
+        <div class="modal-actions">
+            <button class="btn2" onclick="closeConfirm()">Cancelar</button>
+            <button class="btn-danger" onclick="deleteSelected()">Excluir</button>
+        </div>
+    </div>
+</div>
+
+<div id="clearModal">
+    <div class="modal" style="width:min(460px,95vw)">
+        <h3>Apagar todos os dados da tabela?</h3>
+        <p>Isto remove <b>todas as linhas</b> da tabela <b id="clearName"></b> no Supabase. A tabela e suas colunas continuam existindo. Não pode ser desfeito.</p>
+        <div class="field"><label for="clearConfirmInput">Para confirmar, digite o nome da tabela:</label><input id="clearConfirmInput" autocomplete="off" oninput="checkClearInput()"></div>
+        <div class="row-inline" style="margin-top:8px"><label><input type="checkbox" id="clearBackup" checked> Baixar backup (Excel) antes de apagar</label></div>
+        <div id="clearError" class="edit-error"></div>
+        <div class="modal-actions">
+            <button class="btn2" onclick="closeClear()">Cancelar</button>
+            <button class="btn-danger" id="clearGo" onclick="runClear()" disabled>Apagar dados</button>
+        </div>
+    </div>
+</div>
+
+<div id="uploadModal">
+    <div class="modal">
+        <h3 id="upDrag" class="drag-handle">⠿ Subir planilha para <span id="upTableName"></span> <span class="muted" style="font-size:12px;font-weight:400">· arraste este título para mover</span></h3>
+        <div class="field">
+            <label for="upFile">1. Planilha do computador (.xlsx, .xlsm, .xlsb, .xls)</label>
+            <input id="upFile" type="file" accept=".xlsx,.xlsm,.xlsb,.xls" onchange="upFileChosen(this.files[0])">
+        </div>
+        <div id="upStep2" class="up-step" style="display:none">
+            <h4>2. Aba e cabeçalho</h4>
+            <div class="row-inline">
+                <select id="upSheet" onchange="upSheetChanged()"></select>
+                <label for="upMarker">Cabeçalho é a linha que tem o texto:</label>
+                <input id="upMarker" type="text" value="NTE" style="width:110px" onchange="upSheetChanged()">
+                <label for="upHeaderRow">Linha:</label>
+                <input id="upHeaderRow" type="number" min="1" value="1" onchange="upHeaderChanged()" title="Preenchida automaticamente; você pode ajustar">
+            </div>
+            <div class="small-note" id="upSheetInfo"></div>
+        </div>
+        <div id="upStep3" class="up-step" style="display:none">
+            <h4>3. Para cada coluna da tabela, escolha a da planilha e clique em Aplicar</h4>
+            <div class="row-inline" style="margin-bottom:6px">
+                <button class="btn2 btn-small" onclick="upApplyAll()">Aplicar todas as escolhidas</button>
+                <button class="btn2 btn-small" onclick="upClearApplied()">Limpar aplicadas</button>
+                <span class="small-note" style="margin:0">As colunas aplicadas aparecem ao vivo na tabela de preparação, atrás deste formulário.</span>
+            </div>
+            <div class="map-grid" id="upMap"></div>
+        </div>
+        <div id="upStep4" class="up-step" style="display:none">
+            <h4>4. Conferência e opções</h4>
+            <div class="up-preview" id="upPreview"></div>
+            <div class="row-inline" style="margin-top:10px">
+                <label style="margin:0"><input type="checkbox" id="upWipe"> Apagar os dados atuais da tabela antes de subir (baixa um backup antes)</label>
+            </div>
+            <div class="small-note" id="upCheck"></div>
+            <div class="small-note"><b>Para subir:</b> clique em <b>Fechar formulário e conferir</b>, confira as linhas amarelas no topo da tabela principal e use o botão <b>⬆ Subir para o Supabase</b> da faixa acima da tabela.</div>
+            <div class="up-progress" id="upProgress"><div id="upBar"></div></div>
+            <div class="small-note" id="upStatus"></div>
+        </div>
+        <div id="upError" class="edit-error"></div>
+        <div class="modal-actions">
+            <button class="btn2" onclick="cancelUpload()" title="Descarta a preparação (nada foi enviado)">Cancelar preparação</button>
+            <button onclick="hideUploadForm()" title="Fecha o formulário, mantém as colunas aplicadas e mostra as linhas novas na tabela">Fechar formulário e conferir</button>
+            <button id="upGo" onclick="runUpload()" disabled style="display:none">Subir para o Supabase</button>
+        </div>
+    </div>
+</div>
+
+<div id="rowModal">
+    <div class="modal">
+        <h3 id="rowTitle">Inserir nova linha</h3>
+        <div class="small-note" style="margin-bottom:8px">Campos em branco não são enviados (o banco usa o valor padrão, como id automático). <b>Adicionar à lista</b> guarda a linha como pendente para você subir depois; <b>Inserir e subir agora</b> envia direto ao Supabase.</div>
+        <div id="rowFields" class="edit-grid"></div>
+        <div id="rowError" class="edit-error"></div>
+        <div class="modal-actions">
+            <button class="btn2" onclick="closeRowForm()">Cancelar</button>
+            <button class="btn2" id="rowQueue" onclick="saveRow(false)">Adicionar à lista</button>
+            <button id="rowSave" onclick="saveRow(true)">Inserir e subir agora</button>
+        </div>
+    </div>
+</div>
+
+<div id="bulkModal">
+    <div class="modal" style="width:min(520px,96vw)">
+        <h3>Editar em lote</h3>
+        <div class="field"><label for="bulkCol">Coluna a alterar</label><select id="bulkCol"></select></div>
+        <div class="field"><label for="bulkVal">Novo valor</label><input id="bulkVal" autocomplete="off"></div>
+        <div class="row-inline" style="margin:6px 0"><label><input type="checkbox" id="bulkNull"> Gravar como vazio (NULL)</label></div>
+        <div class="field"><label>Aplicar em</label>
+            <label style="display:block;margin:4px 0"><input type="radio" name="bulkScope" value="sel" style="width:auto"> <span id="bulkSelLabel"></span></label>
+            <label style="display:block;margin:4px 0"><input type="radio" name="bulkScope" value="all" style="width:auto" checked> <span id="bulkAllLabel"></span></label>
+        </div>
+        <div class="row-inline"><label><input type="checkbox" id="bulkBackup" checked> Baixar backup (Excel) das linhas antes de alterar</label></div>
+        <div id="bulkError" class="edit-error"></div>
+        <div class="modal-actions">
+            <button class="btn2" onclick="closeBulk()">Cancelar</button>
+            <button id="bulkGo" onclick="runBulk()">Aplicar alteração</button>
+        </div>
+    </div>
+</div>
+
+<div id="infoModal">
+    <div class="modal">
+        <h3 id="infoTitle"></h3>
+        <div id="infoBody"></div>
+        <div class="modal-actions" id="infoActions"><button class="btn2" onclick="closeInfo()">Fechar</button></div>
+    </div>
+</div>
+
+<div id="sqlModal">
+    <div class="modal">
+        <h3>Editor SQL <span class="muted" style="font-size:12px">somente leitura (SELECT) · até 1000 linhas</span></h3>
+        <div class="row-inline" style="margin-bottom:8px">
+            <label for="sqlPreset">Modelos:</label>
+            <select id="sqlPreset" onchange="sqlPreset()" style="flex:1;min-width:200px"></select>
+        </div>
+        <textarea id="sqlText" class="sql-area" spellcheck="false" placeholder="select * from nome_da_tabela where ..." onkeydown="if(event.ctrlKey&&event.key==='Enter'){runSql();}"></textarea>
+        <div class="small-note" id="sqlStatus">Ctrl + Enter executa. Exige a função SQL instalada (menu "Instalar funções SQL no projeto"). Roda com as suas permissões e só lê dados.</div>
+        <div class="sql-result" id="sqlResult" style="display:none"></div>
+        <div id="sqlError" class="edit-error"></div>
+        <div class="modal-actions">
+            <button class="btn2" onclick="closeSql()">Fechar</button>
+            <button id="sqlGo" onclick="runSql()">Executar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==========================================================================
+    // Constantes e Configurações
+    // ==========================================================================
+    const PROJECTS = {
+        manutencao: {
+            label: 'Manutenção',
+            panel: 'Painel Cartão Manutenção',
+            url: 'https://vsubudeifwpdzxwoayij.supabase.co',
+            key: 'sb_publishable_vrBHcx43pZg3MWhYv8Wl-w_hd09KwTP',
+            match: () => true
+        },
+        faed: {
+            label: 'FAED',
+            panel: 'Painel Cartão FAED',
+            url: 'https://sdspabeqnvqkejlrkrcm.supabase.co',
+            key: 'sb_publishable_tw02D8g0mzHl9578IU4B9w_w82G9c3b',
+            match: name => !/pnae/i.test(name)   // tudo que NÃO tem "pnae" no nome
+        },
+        pnae: {
+            label: 'PNAE',
+            panel: 'Painel Cartão PNAE',
+            url: 'https://sdspabeqnvqkejlrkrcm.supabase.co',
+            key: 'sb_publishable_tw02D8g0mzHl9578IU4B9w_w82G9c3b',
+            match: name => /pnae/i.test(name)    // só tabelas com "pnae" no nome
+        }
+    };
+
+    // Credenciais pré-preenchidas (edite aqui ou direto nas caixas do painel)
+    const DEFAULT_EMAIL = 'fjssilva2023@gmail.com';
+    const DEFAULT_PASSWORD = '#@67secimports#';   // senha pré-preenchida em qualquer projeto
+
+    const SQL_FUNCS = `
+create or replace function public.painel_listar_tabelas_colunas()
+returns table(table_name text, column_name text, ordinal_position int, data_type text)
+language sql security definer set search_path = public as $$
+  select c.table_name::text, c.column_name::text, c.ordinal_position::int, c.data_type::text
+  from information_schema.columns c
+  join information_schema.tables t on t.table_schema=c.table_schema and t.table_name=c.table_name
+  where c.table_schema='public' and t.table_type='BASE TABLE'
+  order by c.table_name, c.ordinal_position
+$$;
+
+create or replace function public.painel_listar_chaves_primarias()
+returns table(table_name text, column_name text)
+language sql security definer set search_path = public as $$
+  select tc.table_name::text, kcu.column_name::text
+  from information_schema.table_constraints tc
+  join information_schema.key_column_usage kcu
+    on tc.constraint_name=kcu.constraint_name and tc.table_schema=kcu.table_schema
+  where tc.constraint_type='PRIMARY KEY' and tc.table_schema='public'
+  order by tc.table_name, kcu.ordinal_position
+$$;
+
+create or replace function public.painel_executar_select(consulta text)
+returns json language plpgsql security invoker set search_path = public as $$
+declare q text; resultado json;
+begin
+  q := btrim(consulta, ' ' || chr(10) || chr(13) || chr(9) || ';');
+  if q !~* '^(select|with)[[:space:]]' then raise exception 'Somente consultas SELECT são permitidas.'; end if;
+  if position(';' in q) > 0 then raise exception 'Envie apenas uma consulta, sem ponto e vírgula no meio.'; end if;
+  perform set_config('transaction_read_only', 'on', true);
+  execute 'select coalesce(json_agg(x), ''[]''::json) from (select * from (' || q || chr(10) || ') t limit 1000) x' into resultado;
+  return resultado;
+end $$;
+
+revoke all on function public.painel_listar_tabelas_colunas() from public, anon;
+revoke all on function public.painel_listar_chaves_primarias() from public, anon;
+grant execute on function public.painel_listar_tabelas_colunas() to authenticated;
+grant execute on function public.painel_listar_chaves_primarias() to authenticated;
+revoke all on function public.painel_executar_select(text) from public, anon;
+grant execute on function public.painel_executar_select(text) to authenticated;
+notify pgrst, 'reload schema';`;
+
+    // ==========================================================================
+    // Variáveis de Estado
+    // ==========================================================================
+    let currentProject = 'manutencao';
+    let sb = null;
+    let tables = [];      // tabelas do painel atual (já filtradas)
+    let allTables = [];   // todas as tabelas do projeto Supabase conectado
+    let activeTable = null;
+    let columns = [];
+    let pkColumns = [];
+    let rows = [];
+    let total = 0;
+    let sort = { col: null, dir: 'asc' };
+    let filters = {};
+    let selectedKeys = new Set();
+    let editingRow = null;
+    let filterColumn = null;
+    let deleteIndex = null;
+    let loadRequest = 0;
+
+    const columnWidths = new Map();
+    const INITIAL_BATCH = 150;
+    const NEXT_BATCH = 500;
+
+    // ==========================================================================
+    // Utilitários
+    // ==========================================================================
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const val = v => v === null ? 'NULL' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+
+    function msg(t, type = 'error') {
+        $('message').textContent = t;
+        $('message').className = type;
+        $('message').style.display = 'block';
+    }
+
+    function clearMsg() { $('message').style.display = 'none'; }
+    function setStatus(t) { $('topStatus').textContent = t; }
+    function toggleMenu() { document.body.classList.toggle('collapsed'); }
+    function validUrl(v) {
+        try { return new URL(v).protocol === 'https:' && new URL(v).hostname.endsWith('.supabase.co'); }
+        catch { return false; }
+    }
+
+    // ==========================================================================
+    // Tema e Interface do Projeto
+    // ==========================================================================
+    function applyProjectUI() {
+        const cfg = PROJECTS[currentProject];
+        $('panelBadge').textContent = cfg.panel;
+        document.body.dataset.project = currentProject;
+        document.title = cfg.panel + ' · Supabase Database Explorer';
+    }
+
+    function setTheme(theme) {
+        const themes = ['theme-light', 'theme-blue', 'theme-blueblack'];
+        document.body.classList.remove(...themes);
+        if (theme !== 'dark') document.body.classList.add('theme-' + theme);
+        document.querySelectorAll('.theme-dot').forEach(button =>
+            button.setAttribute('aria-pressed', String(button.classList.contains(theme === 'dark' ? 'dark' : theme)))
+        );
+    }
+
+    function emptyPanel(title, text) {
+        $('mainPanel').className = 'panel';
+        $('mainPanel').innerHTML = '<div class="empty"><div><div class="panel-heading">' + esc(PROJECTS[currentProject].panel) + '</div><b>' + esc(title) + '</b>' + esc(text) + '</div></div>';
+    }
+
+    function switchProject() {
+        const next = $('projectSelect').value;
+        if (next === currentProject) return;
+        if (up) closeUpload();
+        const sameDb = sb && PROJECTS[next].url === PROJECTS[currentProject].url;
+        activeTable = null; columns = []; pkColumns = []; rows = []; filters = {}; selectedKeys.clear();
+        currentProject = next;
+        const cfg = PROJECTS[next];
+        $('projectUrl').value = cfg.url;
+        $('anonKey').value = cfg.key;
+        $('tableSearch').value = '';
+        applyProjectUI();
+        clearMsg();
+        if (sameDb) {
+            // FAED <-> PNAE: mesmo projeto Supabase, mantém a sessão e só refaz o filtro das tabelas
+            tables = allTables.filter(t => cfg.match(t.name));
+            renderTableList();
+            setStatus(cfg.panel + ' · conectado');
+            emptyPanel('Você está no ' + cfg.panel, tables.length ? 'Escolha uma tabela no menu lateral.' : 'Nenhuma tabela deste painel foi encontrada.');
+            return;
+        }
+        if (sb) { try { sb.auth.signOut(); } catch { } }
+        sb = null; tables = []; allTables = [];
+        renderTableList();
+        emptyPanel('Você está no ' + cfg.panel, 'Informe suas credenciais de usuário e clique em Conectar.');
+        setStatus(cfg.panel + ' · desconectado');
+    }
+
+    // ==========================================================================
+    // Conexão com Supabase
+    // ==========================================================================
+    async function listarViaOpenApi(url, key, token) {
+        const r = await fetch(url + '/rest/v1/', { headers: { apikey: key, Authorization: 'Bearer ' + token, Accept: 'application/openapi+json' } });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const spec = await r.json(), defs = spec.definitions || spec.components?.schemas || {};
+        const meta = [], pk = [];
+        Object.entries(defs).forEach(([tname, def]) => {
+            Object.entries(def.properties || {}).forEach(([cname, p], idx) => {
+                meta.push({ table_name: tname, column_name: cname, ordinal_position: idx + 1, data_type: p.format || p.type || 'text' });
+                if (String(p.description || '').includes('<pk/>')) pk.push({ table_name: tname, column_name: cname });
+            });
+        });
+        if (!meta.length) throw new Error('esquema vazio');
+        return { meta, pk };
+    }
+
+    function showSqlHelp() {
+        $('mainPanel').className = 'panel';
+        $('mainPanel').innerHTML = '<div class="panel-heading">' + esc(PROJECTS[currentProject].panel) + '</div><p>Rode este SQL uma vez no <b>SQL Editor</b> do projeto <b>' + esc(PROJECTS[currentProject].label) + '</b> (Supabase → SQL Editor → New query → Run). Depois clique em Conectar de novo.</p><textarea id="sqlBox" readonly style="min-height:420px;font:12px/1.4 Consolas,monospace">' + esc(SQL_FUNCS) + '</textarea><div class="modal-actions"><button onclick="navigator.clipboard.writeText($(\'sqlBox\').value).then(()=>msg(\'SQL copiado.\',\'ok\'))">Copiar SQL</button></div>';
+    }
+
+    async function connect() {
+        clearMsg();
+        currentProject = $('projectSelect').value; applyProjectUI();
+        const cfg = PROJECTS[currentProject];
+        const url = cfg.url, key = cfg.key, email = $('userEmail').value.trim(), password = $('userPassword').value;
+        $('projectUrl').value = url; $('anonKey').value = key;
+        if (!validUrl(url) || !key || !email || !password) { msg('Informe e-mail e senha do usuário cadastrado no projeto selecionado.'); return; }
+        if (!window.supabase?.createClient) { msg('Biblioteca Supabase não carregada. Verifique a internet.'); return; }
+        $('connectBtn').disabled = true; $('connectBtn').textContent = 'Conectando...'; setStatus('Autenticando em ' + cfg.label + '...');
+        let etapa = 'login';
+        try {
+            if (sb) { try { await sb.auth.signOut(); } catch { } }
+            sb = window.supabase.createClient(url, key, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'supabase-explorer-' + currentProject } });
+            const { data: auth, error: authErr } = await sb.auth.signInWithPassword({ email, password });
+            if (authErr) throw new Error('Falha no LOGIN em ' + cfg.label + ': ' + authErr.message + ' — confirme se este e-mail/senha existem em Authentication → Users DESTE projeto.');
+            etapa = 'tabelas';
+            const token = auth.session?.access_token;
+            const [meta, pk] = await Promise.all([sb.rpc('painel_listar_tabelas_colunas'), sb.rpc('painel_listar_chaves_primarias')]);
+            let metaRows = meta.data || [], pkRows = pk.data || [], aviso = '', falhaLista = null;
+            if (meta.error) {
+                falhaLista = meta.error.message;
+                try { const fb = await listarViaOpenApi(url, key, token); metaRows = fb.meta; pkRows = fb.pk; falhaLista = null; aviso = ' (lista obtida pelo esquema da API)'; }
+                catch (e2) { metaRows = []; pkRows = []; }
+            } else if (pk.error) {
+                try { const fb = await listarViaOpenApi(url, key, token); pkRows = fb.pk; } catch { pkRows = []; aviso = ' Atenção: sem chaves primárias — edição/exclusão indisponíveis.'; }
+            }
+            const by = new Map();
+            metaRows.forEach(c => { if (!by.has(c.table_name)) by.set(c.table_name, []); by.get(c.table_name).push(c); });
+            const pkBy = new Map(); pkRows.forEach(x => { if (!pkBy.has(x.table_name)) pkBy.set(x.table_name, []); pkBy.get(x.table_name).push(x.column_name); });
+            allTables = [...by.entries()].map(([name, cols]) => ({ name, columns: cols.sort((a, b) => a.ordinal_position - b.ordinal_position), pk: pkBy.get(name) || [] })).sort((a, b) => a.name.localeCompare(b.name));
+            tables = allTables.filter(t => cfg.match(t.name));
+            renderTableList(); setStatus(cfg.panel + ' · conectado');
+            if (falhaLista) {
+                msg('LOGIN OK em ' + cfg.label + ', mas a lista de tabelas não veio (' + falhaLista + '). Faltam as funções SQL neste projeto: clique em "Instalar funções SQL no projeto" no menu lateral, rode o SQL no Supabase e conecte de novo. Enquanto isso, digite o nome da tabela no campo "Abrir tabela pelo nome".', 'error');
+                showSqlHelp();
+            } else {
+                msg(`Conectado ao ${cfg.panel}. ${tables.length} tabela(s) carregada(s).${aviso}`, 'ok');
+                emptyPanel('Nenhuma tabela selecionada', 'Escolha uma tabela no menu lateral.');
+            }
+        } catch (e) {
+            if (sb) try { await sb.auth.signOut(); } catch { }
+            sb = null; setStatus(cfg.panel + ' · desconectado'); msg((e.message || String(e)));
+        } finally {
+            $('connectBtn').disabled = false; $('connectBtn').textContent = 'Conectar';
+        }
+    }
+
+    async function openManual() {
+        const name = $('manualTable').value.trim();
+        if (!sb) { msg('Conecte primeiro.'); return; }
+        if (!name) return;
+        if (!PROJECTS[currentProject].match(name)) { msg('A tabela "' + name + '" não pertence ao ' + PROJECTS[currentProject].panel + '. Troque o painel em "Projeto / sistema".'); return; }
+        try {
+            let t = tables.find(x => x.name === name);
+            if (!t) {
+                const { data, error } = await sb.from(name).select('*').limit(1);
+                if (error) throw error;
+                if (!data || !data.length) throw new Error('a tabela está vazia ou sem permissão de leitura (RLS); não foi possível descobrir as colunas.');
+                t = { name, columns: Object.keys(data[0]).map((c, i) => ({ table_name: name, column_name: c, ordinal_position: i + 1, data_type: 'text' })), pk: [] };
+                allTables.push(t); tables.push(t); tables.sort((a, b) => a.name.localeCompare(b.name));
+            }
+            await openTable(encodeURIComponent(name));
+        } catch (e) { msg('Não foi possível abrir "' + name + '": ' + e.message); }
+    }
+
+    async function logout() {
+        if (up) closeUpload();
+        if (sb) await sb.auth.signOut();
+        sb = null; tables = []; allTables = []; activeTable = null; columns = []; pkColumns = []; rows = []; filters = {}; selectedKeys.clear();
+        renderTableList(); emptyPanel('Sessão encerrada', 'Conecte novamente para acessar as tabelas do projeto selecionado.'); setStatus(PROJECTS[currentProject].panel + ' · desconectado');
+    }
+
+    function renderTableList() {
+        $('tableCount').textContent = tables.length + ' tabela(s)';
+        let q = $('tableSearch').value.toLowerCase();
+        $('tableList').innerHTML = tables.filter(t => t.name.toLowerCase().includes(q)).map(t => `<button class="table-item ${activeTable === t.name ? 'active' : ''}" onclick="openTable('${encodeURIComponent(t.name)}')"><span>▤ ${esc(t.name)}</span><small>${t.columns.length} col.</small></button>`).join('') || '<div class="muted">Nenhuma tabela encontrada.</div>';
+    }
+
+    async function openTable(encoded) {
+        const tname = decodeURIComponent(encoded), t = tables.find(x => x.name === tname);
+        if (!t) return;
+        activeTable = tname; columns = t.columns; pkColumns = t.pk; sort = { col: null, dir: 'asc' }; filters = {}; selectedKeys.clear();
+        renderTableList(); renderShell(); await loadRows();
+    }
+
+    const ROW_H = 36, OVERSCAN = 8;
+    let stagedHtml = '', stagedCount = 0;   // linhas novas (preparação do upload) mostradas no topo da tabela
+    let colKinds = [], vStart = -1, vEnd = -1, rafId = 0, pendingForce = false, loading = false, resizeObs = null;
+
+    function renderShell() {
+        resizeObs?.disconnect();
+        $('mainPanel').className = 'panel table-mode';
+        $('mainPanel').innerHTML = `
+  <div class="table-toolbar">
+    <div>
+      <span class="panel-badge" style="margin-bottom:6px">${esc(PROJECTS[currentProject].panel)}</span>
+      <div class="table-title">${esc(activeTable)}</div>
+      <div class="table-meta">public · ${columns.length} coluna(s) · ${pkColumns.length ? 'Chave primária: ' + pkColumns.map(esc).join(', ') : 'Sem chave primária detectada — edição/exclusão indisponíveis'}</div>
+    </div>
+    <div class="actions">
+      <div class="sb-action">
+        <label for="sbAction">Ação Supabase</label>
+        <select id="sbAction">
+          <option value="">Escolha...</option>
+          <optgroup label="Dados">
+            <option value="inserir">Inserir nova linha</option>
+            <option value="subir-pend">Subir linhas pendentes ao Supabase</option>
+            <option value="excluir-sel">Excluir linhas selecionadas</option>
+            <option value="lote">Editar em lote</option>
+            <option value="desfazer">Desfazer última exclusão</option>
+          </optgroup>
+          <optgroup label="Limpeza e carga">
+            <option value="limpar">Limpar dados da tabela</option>
+            <option value="subir">Subir planilha do computador</option>
+            <option value="backup">Baixar backup (Excel)</option>
+          </optgroup>
+          <optgroup label="Análise e administração">
+            <option value="resumo">Resumo e duplicados</option>
+            <option value="estrutura">Estrutura da tabela</option>
+            <option value="sql">Editor SQL (somente leitura)</option>
+            <option value="historico">Histórico de ações</option>
+          </optgroup>
+        </select>
+        <button class="btn-danger" onclick="applySbAction()">Aplicar</button>
+      </div>
+      <button class="btn2" onclick="clearAllFilters()">Limpar filtros</button>
+      <button class="btn2" onclick="loadRows()">↻ Atualizar</button>
+      <button class="btn2" id="btnCsv" onclick="exportCsv()">Exportar CSV</button>
+      <button id="btnXlsx" onclick="exportXlsx()">Exportar Excel (XLSX)</button>
+    </div>
+  </div>
+  <div class="pending-bar" id="pendingBar" style="display:none"></div>
+  <div class="info-big" id="rowInfo">Carregando...</div>
+  <div class="table-scroll" id="tableScroll">
+    <table id="dataTable">
+      <colgroup id="tableCols"></colgroup>
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>`;
+        $('tableCols').innerHTML = '<col style="width:38px">' + columns.map(c => `<col style="width:${columnWidths.get(activeTable + '::' + c.column_name) || 190}px">`).join('') + '<col style="width:150px">';
+        colKinds = columns.map(c => colKind(c.column_name));
+        syncTableWidth();
+        vStart = vEnd = -1;
+        updateExportLabels();
+
+        $('tableScroll').addEventListener('scroll', () => scheduleRender(false), { passive: true });
+        $('tbody').addEventListener('change', onTbodyChange);
+        $('tbody').addEventListener('click', onTbodyClick);
+
+        // Ao redimensionar a janela/menu: recalcula largura e as linhas visíveis (1 vez por quadro)
+        resizeObs = new ResizeObserver(() => { syncTableWidth(); scheduleRender(false); });
+        resizeObs.observe($('tableScroll'));
+        renderPending();
+        renderStage();
+    }
+
+    function syncTableWidth() {
+        const group = $('tableCols'), scroll = $('tableScroll'), table = $('dataTable');
+        if (!group || !scroll || !table) return;
+        const cols = [...group.children], fixedWidth = cols.slice(0, -1).reduce((sum, col) => sum + (Number.parseFloat(col.style.width) || 0), 0);
+        const last = Math.max(150, scroll.clientWidth - fixedWidth);
+        cols.at(-1).style.width = last + 'px';
+        table.style.width = (fixedWidth + last) + 'px';
+    }
+
+    // ==========================================================================
+    // Renderização virtualizada (só as linhas visíveis ficam no DOM)
+    // ==========================================================================
+    function scheduleRender(force) {
+        pendingForce = pendingForce || force;
+        if (rafId) return;
+        rafId = requestAnimationFrame(() => {
+            rafId = 0;
+            const f = pendingForce; pendingForce = false;
+            renderWindow(f);
+        });
+    }
+
+    function cellText(v) {
+        const t = val(v);
+        return t.length > 300 ? t.slice(0, 300) + '…' : t;
+    }
+
+    function rowHtml(r, i) {
+        const disabled = !pkColumns.length ? 'disabled' : '';
+        let h = `<tr data-i="${i}"><td class="check-col"><input class="row-check" type="checkbox" ${selectedKeys.has(pkKey(r, i)) ? 'checked' : ''}></td>`;
+        for (let c = 0; c < columns.length; c++) {
+            const name = columns[c].column_name, v = r[name];
+            const ca = colKinds[c] === 'money' ? ' class="num"' : '';
+            if (v === null || v === undefined) { h += `<td${ca}><span class="null">NULL</span></td>`; continue; }
+            if (colKinds[c] === 'money') {
+                const n = parseNum(v), t = isNaN(n) ? cellText(v) : fmtBR(n);
+                h += `<td${ca} title="${esc(t)}">${esc(t)}</td>`;
+            } else h += `<td${ca} title="${esc(cellText(v))}">${esc(cellText(v))}</td>`;
+        }
+        return h + `<td><div class="row-actions"><button class="icon-btn" data-act="edit" title="Editar" ${disabled}>✎</button><button class="icon-btn" data-act="dup" title="Duplicar linha">⧉</button><button class="icon-btn delete" data-act="del" title="Excluir" ${disabled}>⌫</button></div></td></tr>`;
+    }
+
+    function renderWindow(force) {
+        const sc = $('tableScroll'), tb = $('tbody');
+        if (!sc || !tb) return;
+        const n = rows.length, off = stagedCount * ROW_H;
+        if (!n) {
+            vStart = vEnd = -1;
+            tb.innerHTML = stagedHtml + (loading ? '' : `<tr><td colspan="${columns.length + 2}" style="padding:28px;text-align:center;color:var(--muted)">Nenhum registro encontrado com os filtros atuais.</td></tr>`);
+            return;
+        }
+        const first = Math.max(0, Math.floor((sc.scrollTop - off) / ROW_H) - OVERSCAN);
+        const last = Math.min(n, Math.ceil((sc.scrollTop - off + sc.clientHeight) / ROW_H) + OVERSCAN);
+        if (!force && first === vStart && last === vEnd) return;
+        vStart = first; vEnd = last;
+        const span = columns.length + 2;
+        const parts = [];
+        if (first > 0) parts.push(`<tr class="spacer" style="height:${first * ROW_H}px"><td colspan="${span}"></td></tr>`);
+        for (let i = first; i < last; i++) parts.push(rowHtml(rows[i], i));
+        if (last < n) parts.push(`<tr class="spacer" style="height:${(n - last) * ROW_H}px"><td colspan="${span}"></td></tr>`);
+        tb.innerHTML = stagedHtml + parts.join('');
+    }
+
+    function onTbodyChange(e) {
+        if (!e.target.classList.contains('row-check')) return;
+        const tr = e.target.closest('tr[data-i]'); if (!tr) return;
+        const i = +tr.dataset.i, k = pkKey(rows[i], i);
+        if (e.target.checked) selectedKeys.add(k); else selectedKeys.delete(k);
+        updateExportLabels();
+    }
+
+    function onTbodyClick(e) {
+        const btn = e.target.closest('button[data-act]'); if (!btn || btn.disabled) return;
+        const tr = btn.closest('tr[data-i]'); if (!tr) return;
+        const i = +tr.dataset.i;
+        if (btn.dataset.act === 'edit') editRow(i); else if (btn.dataset.act === 'dup') openRowForm(rows[i]); else askDelete(i);
+    }
+
+    function renderHead() {
+        $('thead').innerHTML = `<tr><th class="check-col"><input type="checkbox" class="row-check" onchange="selectAllVisible(this.checked)" title="Marcar/desmarcar todos"></th>${columns.map((c, i) => {
+            const active = filters[c.column_name]?.length > 0, arrow = sort.col === c.column_name ? (sort.dir === 'asc' ? '▲' : '▼') : '';
+            return `<th>
+          <div class="th-inner">
+            <span class="th-name" onclick="sortBy('${esc(c.column_name)}')" title="Clique para classificar">${esc(c.column_name)} <span class="sort-ind">${arrow}</span></span>
+            <button class="filter-btn ${active ? 'active' : ''}" onclick="openFilter(event,'${esc(c.column_name)}')" title="Filtrar coluna">▽${active ? ' •' : ''}</button>
+            <span class="col-resizer" role="separator" aria-orientation="vertical" aria-label="Redimensionar coluna ${esc(c.column_name)}" tabindex="0" title="Arraste para redimensionar" onpointerdown="startColumnResize(event,${i})" onkeydown="resizeColumnByKeyboard(event,${i})"></span>
+          </div>
+        </th>`;
+        }).join('')}<th>Ações</th></tr>`;
+    }
+
+    // ==========================================================================
+    // Carregamento de Dados
+    // ==========================================================================
+    async function loadRows() {
+        if (!sb || !activeTable) return;
+        clearMsg();
+        $('rowInfo').textContent = 'Consultando…';
+        const tbl = activeTable, request = ++loadRequest, client = sb;
+        rows = []; total = 0; loading = true;
+        if (!pkColumns.length) selectedKeys.clear();
+        updateExportLabels();
+        renderHead();
+        $('tableScroll').scrollTop = 0;
+        renderWindow(true);
+        try {
+            let from = 0, first = true;
+            for (; ;) {
+                const limit = first ? INITIAL_BATCH : NEXT_BATCH;
+                let query = client.from(tbl).select('*');
+                if (sort.col) query = query.order(sort.col, { ascending: sort.dir === 'asc', nullsFirst: false });
+                else pkColumns.forEach(k => query = query.order(k, { ascending: true }));
+                Object.entries(filters).forEach(([col, vals]) => { if (vals && vals.length) query = query.in(col, vals); });
+                const { data, error } = await query.range(from, from + limit - 1);
+                if (error) throw error;
+                if (request !== loadRequest || client !== sb || tbl !== activeTable) return;
+                const batch = data || [];
+                for (let k = 0; k < batch.length; k++) rows.push(batch[k]);
+                total = rows.length;
+                scheduleRender(true);
+                from += batch.length; first = false;
+                if (batch.length === 0 || batch.length < limit) break;
+                $('rowInfo').textContent = `Carregando… ${rows.length.toLocaleString('pt-BR')} registros`;
+            }
+            loading = false;
+            total = rows.length;
+            updateExportLabels();
+            scheduleRender(true);
+            $('rowInfo').textContent = `${total.toLocaleString('pt-BR')} registro(s) · tabela completa · ${Object.keys(filters).length} coluna(s) filtrada(s)`;
+        } catch (e) {
+            if (request !== loadRequest) return;
+            loading = false;
+            msg('Erro ao consultar ' + tbl + ': ' + e.message);
+            $('rowInfo').textContent = 'Falha na consulta.';
+        }
+    }
+
+    // ==========================================================================
+    // Redimensionamento de Colunas
+    // ==========================================================================
+    function applyColumnWidth(index, width) {
+        const column = $('tableCols')?.children[index + 1];
+        if (!column) return;
+        const safeWidth = Math.max(90, Math.min(640, Math.round(width)));
+        column.style.width = safeWidth + 'px';
+        columnWidths.set(activeTable + '::' + columns[index].column_name, safeWidth);
+        syncTableWidth();
+    }
+
+    function startColumnResize(event, index) {
+        if (event.button !== 0 && event.pointerType === 'mouse') return;
+        event.preventDefault();
+        const key = activeTable + '::' + columns[index].column_name, cell = $('tableCols').children[index + 1], startWidth = columnWidths.get(key) || cell.getBoundingClientRect().width, startX = event.clientX;
+        let lastX = startX, raf = 0;
+        document.body.classList.add('resizing-column');
+        const move = e => {
+            lastX = e.clientX;
+            if (raf) return;
+            raf = requestAnimationFrame(() => { raf = 0; applyColumnWidth(index, startWidth + lastX - startX); });
+        };
+        const finish = () => {
+            document.removeEventListener('pointermove', move);
+            document.removeEventListener('pointerup', finish);
+            document.removeEventListener('pointercancel', finish);
+            document.body.classList.remove('resizing-column');
+        };
+        document.addEventListener('pointermove', move);
+        document.addEventListener('pointerup', finish, { once: true });
+        document.addEventListener('pointercancel', finish, { once: true });
+    }
+
+    function resizeColumnByKeyboard(event, index) {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const col = $('tableCols').children[index + 1], current = columnWidths.get(activeTable + '::' + columns[index].column_name) || col.getBoundingClientRect().width;
+        applyColumnWidth(index, current + (event.key === 'ArrowRight' ? 16 : -16));
+    }
+
+    // ==========================================================================
+    // Seleção e Ordenação
+    // ==========================================================================
+    // Linhas a exportar: as marcadas nos checkboxes; se nenhuma estiver marcada, todas
+    function exportRows() {
+        if (!selectedKeys.size) return rows;
+        return rows.filter((r, i) => selectedKeys.has(pkKey(r, i)));
+    }
+
+    function updateExportLabels() {
+        const csv = $('btnCsv'), xlsx = $('btnXlsx');
+        if (!csv || !xlsx) return;
+        const n = selectedKeys.size ? exportRows().length : 0;
+        csv.textContent = n ? `Exportar CSV (${n} selecionada${n > 1 ? 's' : ''})` : 'Exportar CSV';
+        xlsx.textContent = n ? `Exportar Excel (${n} selecionada${n > 1 ? 's' : ''})` : 'Exportar Excel (XLSX)';
+    }
+
+    function pkKey(r, i) { return pkColumns.length ? JSON.stringify(pkColumns.map(k => r[k])) : 'row:' + i; }
+    function selectAllVisible(on) {
+        rows.forEach((r, i) => { const k = pkKey(r, i); if (on) selectedKeys.add(k); else selectedKeys.delete(k); });
+        renderWindow(true);
+        updateExportLabels();
+    }
+
+    async function sortBy(col) {
+        if (sort.col === col) sort.dir = sort.dir === 'asc' ? 'desc' : 'asc';
+        else sort = { col, dir: 'asc' };
+        await loadRows();
+    }
+
+    // ==========================================================================
+    // Filtros
+    // ==========================================================================
+    function distinctValues(col) {
+        const vals = [...new Set(rows.map(r => r[col] === null ? '(NULL)' : String(r[col])))];
+        return vals.sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' }));
+    }
+
+    function openFilter(ev, col) {
+        closeFilter();
+        filterColumn = col;
+        const active = filters[col] || [], values = distinctValues(col);
+        const pop = document.createElement('div');
+        pop.className = 'filter-pop'; pop.id = 'filterPop';
+        pop.innerHTML = `<div class="pop-head">Filtrar: ${esc(col)}</div>
+    <input id="filterSearch" placeholder="Digite para localizar valor..." oninput="filterOptionList()">
+    <div class="pop-actions">
+      <button class="btn2 btn-small" onclick="markOptions(true)">Marcar todos</button>
+      <button class="btn2 btn-small" onclick="markOptions(false)">Desmarcar</button>
+    </div>
+    <div class="filter-options" id="filterOptions">
+      ${values.map(v => `<label class="filter-option" data-value="${esc(v.toLocaleLowerCase())}"><input type="checkbox" value="${esc(v)}" ${!active.length || active.includes(v) ? 'checked' : ''}><span>${esc(v)}</span></label>`).join('') || '<span class="muted">Sem valores</span>'}
+    </div>
+    <div class="filter-foot">
+      <button class="btn2 btn-small" onclick="resetColumnFilter()">Limpar</button>
+      <button class="btn-small" onclick="applyColumnFilter()">Aplicar</button>
+    </div>`;
+        document.body.appendChild(pop);
+        let rect = ev.currentTarget.getBoundingClientRect();
+        pop.style.left = Math.min(rect.left, innerWidth - 280) + 'px';
+        pop.style.top = Math.min(rect.bottom + 5, innerHeight - 340) + 'px';
+    }
+
+    function filterOptionList() {
+        let q = $('filterSearch').value.toLocaleLowerCase();
+        document.querySelectorAll('#filterOptions .filter-option').forEach(el => el.style.display = el.dataset.value.includes(q) ? 'flex' : 'none');
+    }
+
+    function markOptions(on) {
+        document.querySelectorAll('#filterOptions input[type=checkbox]').forEach(x => {
+            if (x.closest('label').style.display !== 'none') x.checked = on;
+        });
+    }
+
+    async function applyColumnFilter() {
+        const checks = [...document.querySelectorAll('#filterOptions input:checked')].map(x => x.value), all = [...document.querySelectorAll('#filterOptions input')];
+        if (checks.length === all.length || checks.length === 0) delete filters[filterColumn];
+        else filters[filterColumn] = checks;
+        closeFilter();
+        await loadRows();
+    }
+
+    async function resetColumnFilter() { delete filters[filterColumn]; closeFilter(); await loadRows(); }
+    function clearAllFilters() { filters = {}; closeFilter(); loadRows(); }
+
+    function closeFilter() {
+        document.getElementById('filterPop')?.remove();
+        filterColumn = null;
+    }
+
+    document.addEventListener('click', e => {
+        if (!e.target.closest('.filter-pop') && !e.target.closest('.filter-btn')) closeFilter();
+    });
+
+    // ==========================================================================
+    // Edição e Exclusão
+    // ==========================================================================
+    function editRow(i) {
+        if (!pkColumns.length) {
+            msg('Esta tabela não possui chave primária identificada. Para evitar alterar/excluir a linha errada, edição e exclusão foram desabilitadas.');
+            return;
+        }
+        editingRow = rows[i];
+        $('editTitle').textContent = 'Editar registro — ' + activeTable;
+        $('editFields').innerHTML = columns.map(c => {
+            let v = editingRow[c.column_name], isPk = pkColumns.includes(c.column_name), type = c.data_type || '';
+            return `<div class="edit-field">
+        <label>${esc(c.column_name)} ${isPk ? '(chave primária)' : ''} · ${esc(type)}</label>
+        ${type.includes('json') || type === 'USER-DEFINED'
+                    ? `<textarea data-col="${esc(c.column_name)}" ${isPk ? 'disabled' : ''}>${esc(v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v))}</textarea>`
+                    : `<input data-col="${esc(c.column_name)}" value="${esc(v === null ? '' : String(v))}" ${isPk ? 'disabled' : ''} ${v === null ? 'data-null="true"' : ''}>`}
+      </div>`;
+        }).join('');
+        $('editError').style.display = 'none';
+        $('editModal').style.display = 'flex';
+    }
+
+    function closeEdit() { $('editModal').style.display = 'none'; editingRow = null; }
+
+    // ----- Conversão dos valores digitados para o tipo da coluna -----
+    const NUM_RE = /^(smallint|integer|bigint|int\d*|serial|bigserial|numeric|decimal|real|double precision|float\d*|number|money)$/i;
+    const INT_RE = /^(smallint|integer|bigint|int\d*|serial|bigserial)$/i;
+    const TEXT_RE = /^(|text|character varying|character|varchar|char|citext|name|string)$/i;
+
+    // Aceita 1234.56 | 1234,56 | 1.234,56 | 1,234.56 | R$ 1.234,56 e devolve "1234.56"
+    function parseBrNumber(raw, money) {
+        let t = String(raw).replace(/\s|R\$/gi, '');
+        if (!t || /[^0-9.,+\-]/.test(t)) return null;
+        const neg = t.startsWith('-');
+        t = t.replace(/[-+]/g, '');
+        const lastC = t.lastIndexOf(','), lastD = t.lastIndexOf('.');
+        if (lastC >= 0 && lastD >= 0) {
+            const dec = Math.max(lastC, lastD);
+            t = t.slice(0, dec).replace(/[.,]/g, '') + '.' + t.slice(dec + 1);
+        } else if (lastC >= 0) {
+            t = t.split(',').length > 2 ? t.replace(/,/g, '') : t.replace(',', '.');
+        } else if (lastD >= 0) {
+            const parts = t.split('.');
+            if (parts.length > 2 || (money && /^\d{1,3}\.\d{3}$/.test(t))) t = parts.join('');
+        }
+        if (!/^(\d+\.?\d*|\.\d+)$/.test(t)) return null;
+        return (neg ? '-' : '') + t;
+    }
+
+    function coerceValue(meta, raw, original) {
+        const name = meta.column_name, type = String(meta.data_type || '').toLowerCase().trim(), blank = raw.trim() === '';
+        if (NUM_RE.test(type) || typeof original === 'number') {
+            if (blank) return { value: null };
+            const n = parseBrNumber(raw, colKind(name) === 'money');
+            if (n === null) return { error: `Coluna ${name}: "${raw}" não é um número válido.` };
+            if (INT_RE.test(type) && !/^-?\d+$/.test(n)) return { error: `Coluna ${name}: precisa ser número inteiro (sem casas decimais).` };
+            return { value: n };
+        }
+        if (type.includes('json')) {
+            if (blank) return { value: null };
+            try { return { value: JSON.parse(raw) }; } catch { return { error: `Coluna ${name}: JSON inválido.` }; }
+        }
+        if (type === 'boolean' || typeof original === 'boolean') {
+            const t = raw.trim().toLowerCase();
+            if (blank) return { value: null };
+            if (['true', 't', '1', 'sim', 's', 'yes'].includes(t)) return { value: true };
+            if (['false', 'f', '0', 'nao', 'não', 'n', 'no'].includes(t)) return { value: false };
+            return { error: `Coluna ${name}: use true/false (ou sim/não).` };
+        }
+        if (blank && !TEXT_RE.test(type)) return { value: null };   // data, hora, uuid etc. vazios viram NULL
+        return { value: raw };
+    }
+
+    function showEditError(text) {
+        const box = $('editError');
+        box.textContent = text;
+        box.style.display = 'block';
+        box.scrollIntoView({ block: 'nearest' });
+    }
+
+    async function saveEdit() {
+        if (!editingRow) return;
+        const row = editingRow, patch = {}, errors = [];
+        let changed = 0;
+        $('editError').style.display = 'none';
+        document.querySelectorAll('#editFields [data-col]').forEach(el => {
+            const col = el.dataset.col;
+            if (pkColumns.includes(col)) return;
+            const old = row[col];
+            const oldStr = old === null || old === undefined ? '' : typeof old === 'object' ? JSON.stringify(old) : String(old);
+            if (el.value === oldStr) return;           // não mudou: não envia
+            const meta = columns.find(c => c.column_name === col) || { column_name: col, data_type: 'text' };
+            const res = coerceValue(meta, el.value, old);
+            if (res.error) { errors.push(res.error); return; }
+            patch[col] = res.value;
+            changed++;
+        });
+        if (errors.length) { showEditError('Corrija antes de salvar:\n' + errors.join('\n')); return; }
+        if (!changed) { closeEdit(); msg('Nenhum campo foi alterado.', 'ok'); return; }
+        const btn = document.querySelector('#editModal .modal-actions button:last-child');
+        if (btn) btn.disabled = true;
+        try {
+            let q = sb.from(activeTable).update(patch);
+            pkColumns.forEach(k => q = q.eq(k, row[k]));
+            const { error } = await q;
+            if (error) throw error;
+            closeEdit();
+            await loadRows();
+            logAction('Editar registro', activeTable, JSON.stringify(patch).slice(0, 300));
+            msg('Registro atualizado com sucesso.', 'ok');
+        } catch (e) { showEditError('Não foi possível atualizar: ' + (e.message || e)); }
+        finally { if (btn) btn.disabled = false; }
+    }
+
+    function askDelete(i) {
+        if (!pkColumns.length) return;
+        deleteIndex = i;
+        $('confirmText').textContent = 'Confirma a exclusão deste registro da tabela ' + activeTable + '?';
+        $('confirmModal').style.display = 'flex';
+    }
+
+    function closeConfirm() { $('confirmModal').style.display = 'none'; deleteIndex = null; }
+
+    async function deleteSelected() {
+        if (deleteIndex === null) return;
+        let r = rows[deleteIndex];
+        try {
+            let q = sb.from(activeTable).delete();
+            pkColumns.forEach(k => q = q.eq(k, r[k]));
+            const { error } = await q;
+            if (error) throw error;
+            closeConfirm();
+            lastDeleted = { table: activeTable, rows: [r] };
+            logAction('Excluir registro', activeTable, JSON.stringify(pkColumns.map(k => r[k])));
+            selectedKeys.delete(pkKey(r));
+            await loadRows();
+            msg('Registro excluído.', 'ok');
+        } catch (e) { msg('Não foi possível excluir: ' + e.message); }
+    }
+
+    // ==========================================================================
+    // Exportação CSV e Excel
+    // ==========================================================================
+    function colKind(name) {
+        const n = String(name).toLowerCase();
+        if (/cpf/.test(n)) return 'cpf';
+        if (/cart[aã]o|(^|_)card(_|$)/.test(n)) return 'card';
+        if (/valor|vlr/.test(n)) return 'money';
+        return 'plain';
+    }
+
+    function parseNum(v) {
+        if (typeof v === 'number') return v;
+        if (typeof v !== 'string') return NaN;
+        const s = v.trim();
+        if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) return Number(s.replace(/\./g, '').replace(',', '.'));
+        if (/^-?\d+([.,]\d+)?$/.test(s)) return Number(s.replace(',', '.'));
+        return NaN;
+    }
+
+    const fmtBR = n => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function textValue(kind, v) {
+        let s = String(v).trim();
+        if (kind === 'cpf' && /^\d+$/.test(s) && s.length < 11) s = s.padStart(11, '0');
+        return s;
+    }
+
+    function stamp() { return new Date().toISOString().slice(0, 10); }
+
+    // ==========================================================================
+    // Apagar dados da tabela (não apaga a tabela)
+    // ==========================================================================
+    let clearTarget = null;
+    const tableByName = n => allTables.find(t => t.name === n) || tables.find(t => t.name === n);
+
+
+    // ==========================================================================
+    // Histórico de ações (salvo neste navegador)
+    // ==========================================================================
+    const LOG_KEY = 'historicoAcoesPainel';
+    let lastDeleted = null;
+    function logAction(acao, tabela, detalhe) {
+        try {
+            const l = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+            l.unshift({ t: new Date().toISOString(), p: PROJECTS[currentProject].label, a: acao, tb: tabela || '', d: detalhe || '' });
+            localStorage.setItem(LOG_KEY, JSON.stringify(l.slice(0, 500)));
+        } catch (e) { }
+    }
+    function getLog() { try { return JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch (e) { return []; } }
+
+    function openInfo(title, html, extraButtons) {
+        $('infoTitle').textContent = title;
+        $('infoBody').innerHTML = html;
+        $('infoActions').innerHTML = (extraButtons || '') + '<button class="btn2" onclick="closeInfo()">Fechar</button>';
+        $('infoModal').style.display = 'flex';
+    }
+    function closeInfo() { $('infoModal').style.display = 'none'; }
+
+    function showHistory() {
+        const l = getLog();
+        const body = l.length
+            ? '<div class="up-preview" style="max-height:60vh"><table class="info-table"><thead><tr><th>Quando</th><th>Projeto</th><th>Ação</th><th>Tabela</th><th>Detalhe</th></tr></thead><tbody>' +
+              l.map(x => `<tr><td>${esc(new Date(x.t).toLocaleString('pt-BR'))}</td><td>${esc(x.p)}</td><td>${esc(x.a)}</td><td>${esc(x.tb)}</td><td>${esc(x.d)}</td></tr>`).join('') + '</tbody></table></div>' +
+              '<div class="small-note">Registro local deste navegador (últimas 500 ações feitas por este painel).</div>'
+            : '<div class="muted">Nenhuma ação registrada ainda.</div>';
+        openInfo('Histórico de ações', body, '<button class="btn2" onclick="exportHistory()">Baixar CSV</button><button class="btn-danger" onclick="clearHistory()">Limpar histórico</button>');
+    }
+    function exportHistory() {
+        const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+        const csv = '\ufeff' + ['Quando;Projeto;Ação;Tabela;Detalhe'].concat(getLog().map(x => [x.t, x.p, x.a, x.tb, x.d].map(q).join(';'))).join('\r\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        a.download = 'historico_acoes_' + stamp() + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    function clearHistory() { if (!confirm('Limpar todo o histórico de ações deste navegador?')) return; try { localStorage.removeItem(LOG_KEY); } catch (e) { } showHistory(); }
+
+    // ==========================================================================
+    // Backup (Excel) e utilitários de linhas
+    // ==========================================================================
+    function downloadXlsx(data, filename, sheetName) {
+        if (!window.XLSX) throw new Error('Biblioteca de planilhas não carregada. Verifique a internet.');
+        const clean = data.map(r => { const o = {}; Object.keys(r).forEach(k => { const v = r[k]; o[k] = v !== null && typeof v === 'object' ? JSON.stringify(v) : v; }); return o; });
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(clean), String(sheetName || 'dados').replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 31));
+        XLSX.writeFile(wb, filename);
+    }
+    async function fetchAllRows(name) {
+        const t = tableByName(name), out = [], step = 1000;
+        for (let from = 0; ; from += step) {
+            let q = sb.from(name).select('*');
+            ((t && t.pk) || []).forEach(k => q = q.order(k, { ascending: true }));
+            const { data, error } = await q.range(from, from + step - 1);
+            if (error) throw error;
+            out.push(...(data || []));
+            if (!data || data.length < step) break;
+        }
+        return out;
+    }
+    async function backupTable(name) {
+        const data = await fetchAllRows(name);
+        if (!data.length) return 0;
+        downloadXlsx(data, `backup_${name}_${stamp()}.xlsx`, name);
+        logAction('Backup (Excel)', name, data.length + ' linha(s)');
+        return data.length;
+    }
+    async function doBackupAction() {
+        try { msg('Gerando backup de "' + activeTable + '"...', 'ok'); const n = await backupTable(activeTable); msg(n ? `Backup de "${activeTable}" baixado (${n} linha(s)).` : 'A tabela está vazia, nada para baixar.', n ? 'ok' : 'error'); }
+        catch (e) { msg('Não foi possível gerar o backup: ' + (e.message || e)); }
+    }
+    function selectedRowObjects() { return rows.filter((r, i) => selectedKeys.has(pkKey(r, i))); }
+
+    async function runByPk(rowsList, makeQuery) {
+        // aplica uma operação por chave primária (em blocos quando a chave tem 1 coluna)
+        if (pkColumns.length === 1) {
+            const k = pkColumns[0], vals = rowsList.map(r => r[k]);
+            for (let i = 0; i < vals.length; i += 100) { const { error } = await makeQuery().in(k, vals.slice(i, i + 100)); if (error) throw error; }
+        } else {
+            for (const r of rowsList) { let q = makeQuery(); pkColumns.forEach(k => q = q.eq(k, r[k])); const { error } = await q; if (error) throw error; }
+        }
+    }
+
+    // ==========================================================================
+    // Inserir / duplicar linha
+    // ==========================================================================
+    let rowSource = null;
+    function openRowForm(src) {
+        rowSource = src || null;
+        $('rowTitle').textContent = (src ? 'Duplicar linha em ' : 'Inserir nova linha em ') + activeTable;
+        $('rowFields').innerHTML = columns.map(c => {
+            const name = c.column_name, isPk = pkColumns.includes(name);
+            let v = src && !isPk ? src[name] : '';
+            if (v === null || v === undefined) v = ''; else if (typeof v === 'object') v = JSON.stringify(v);
+            return `<div class="field"><label>${esc(name)} <span class="muted">(${esc(c.data_type || 'text')}${isPk ? ' · chave' : ''})</span></label><input data-col="${esc(name)}" value="${esc(v)}"></div>`;
+        }).join('');
+        $('rowError').style.display = 'none';
+        $('rowModal').style.display = 'flex';
+    }
+    function closeRowForm() { $('rowModal').style.display = 'none'; rowSource = null; }
+    // Linhas novas ficam "pendentes" até você clicar em Subir para o Supabase
+    const pendingRows = new Map();   // nome da tabela -> [registros]
+    function getPending(t) { return pendingRows.get(t || activeTable) || []; }
+
+    function renderPending() {
+        const bar = $('pendingBar'); if (!bar) return;
+        const n = getPending().length;
+        if (!n) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+        bar.style.display = 'flex';
+        bar.innerHTML = `<span class="pb-text">⏳ ${n} linha(s) aguardando envio — ainda <u>não</u> estão no Supabase.</span>
+            <button class="btn2 btn-small" onclick="showPending()">Ver</button>
+            <button class="btn2 btn-small" onclick="discardPending()">Descartar</button>
+            <button class="btn-small" onclick="uploadPending()">⬆ Subir para o Supabase</button>`;
+    }
+
+    function showPending() {
+        const list = getPending(); if (!list.length) return;
+        const keys = [...new Set(list.flatMap(r => Object.keys(r)))];
+        openInfo('Linhas pendentes em ' + activeTable,
+            '<div class="up-preview" style="max-height:55vh"><table class="info-table"><thead><tr><th>#</th>' + keys.map(k => `<th>${esc(k)}</th>`).join('') + '</tr></thead><tbody>' +
+            list.map((r, i) => `<tr><td>${i + 1}</td>` + keys.map(k => `<td>${r[k] === undefined || r[k] === null ? '' : esc(val(r[k]))}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>');
+    }
+
+    function discardPending() {
+        const n = getPending().length; if (!n) return;
+        if (!confirm(`Descartar ${n} linha(s) pendente(s) de "${activeTable}"? Elas ainda não foram enviadas.`)) return;
+        pendingRows.delete(activeTable); renderPending();
+    }
+
+    function errHint(e) {
+        const t = (e && (e.message || e)) || '';
+        return /row-level security|42501/i.test(t + (e && e.code || '')) ? t + ' — o Supabase bloqueou por permissão (RLS): falta uma política de INSERT para o seu usuário nesta tabela.' : t;
+    }
+
+    async function uploadPending() {
+        const table = activeTable, list = getPending(table);
+        if (!sb) { msg('Conecte primeiro.'); return; }
+        if (!list.length) { msg('Não há linhas pendentes para subir.'); return; }
+        if (!confirm(`Subir ${list.length} linha(s) pendente(s) para "${table}" no Supabase?`)) return;
+        let sent = 0, confirmed = 0;
+        try {
+            msg(`Enviando ${list.length} linha(s)...`, 'ok');
+            for (let i = 0; i < list.length; i += 500) {
+                const part = list.slice(i, i + 500);
+                const { data, error } = await sb.from(table).insert(part).select();
+                if (error) throw error;
+                sent += part.length; confirmed += (data || []).length;
+            }
+            pendingRows.delete(table);
+            logAction('Subir linhas pendentes', table, `${sent} enviada(s), ${confirmed} confirmada(s)`);
+            renderPending();
+            if (activeTable === table) await loadRows();
+            if (confirmed < sent) msg(`O Supabase aceitou ${sent} linha(s), mas só devolveu ${confirmed} na confirmação. Pode ser uma regra de leitura (RLS): confira no painel do Supabase.`, 'error');
+            else msg(`${confirmed} linha(s) gravadas e confirmadas no Supabase em "${table}".`, 'ok');
+        } catch (e) {
+            if (sent) pendingRows.set(table, list.slice(sent));
+            renderPending();
+            msg(`Não foi possível subir${sent ? ' (as primeiras ' + sent + ' linha(s) já foram enviadas)' : ''}: ` + errHint(e));
+        }
+    }
+
+    async function saveRow(direct) {
+        const rec = {}, errors = [];
+        document.querySelectorAll('#rowFields [data-col]').forEach(el => {
+            const raw = el.value;
+            if (raw.trim() === '') return;
+            const meta = columns.find(c => c.column_name === el.dataset.col);
+            const res = coerceValue(meta, raw, undefined);
+            if (res.error) errors.push(res.error); else rec[meta.column_name] = res.value;
+        });
+        const box = $('rowError');
+        if (errors.length) { box.textContent = 'Corrija antes de inserir:\n' + errors.join('\n'); box.style.display = 'block'; return; }
+        if (!Object.keys(rec).length) { box.textContent = 'Preencha pelo menos um campo.'; box.style.display = 'block'; return; }
+        if (!direct) {
+            const l = getPending(); l.push(rec); pendingRows.set(activeTable, l);
+            closeRowForm(); renderPending();
+            msg(`Linha adicionada à lista (${l.length} pendente(s)). Clique em "Subir para o Supabase" para gravar.`, 'ok');
+            return;
+        }
+        const btn = $('rowSave'); btn.disabled = true; btn.textContent = 'Enviando...';
+        try {
+            const { data, error } = await sb.from(activeTable).insert(rec).select();
+            if (error) throw error;
+            logAction(rowSource ? 'Duplicar linha' : 'Inserir linha', activeTable, JSON.stringify(rec).slice(0, 300));
+            closeRowForm(); await loadRows();
+            if (!data || !data.length) msg('O Supabase aceitou o envio, mas não devolveu a linha na confirmação. Pode ser uma regra de leitura (RLS): confira no painel do Supabase.', 'error');
+            else msg('Linha gravada e confirmada no Supabase.', 'ok');
+        } catch (e) { box.textContent = 'Não foi possível inserir: ' + errHint(e); box.style.display = 'block'; }
+        finally { btn.disabled = false; btn.textContent = 'Inserir e subir agora'; }
+    }
+
+    // ==========================================================================
+    // Excluir selecionadas / desfazer
+    // ==========================================================================
+    async function deleteSelectedRows() {
+        if (!pkColumns.length) { msg('Esta tabela não tem chave primária detectada: exclusão indisponível.'); return; }
+        const list = selectedRowObjects();
+        if (!list.length) { msg('Marque as linhas na primeira coluna da tabela antes de excluir.'); return; }
+        if (!confirm(`Excluir ${list.length} linha(s) selecionada(s) de "${activeTable}"?\n\nUm backup em Excel será baixado antes, e a opção "Desfazer última exclusão" ficará disponível.`)) return;
+        try {
+            downloadXlsx(list, `excluidas_${activeTable}_${stamp()}.xlsx`, activeTable);
+            await runByPk(list, () => sb.from(activeTable).delete());
+            lastDeleted = { table: activeTable, rows: list };
+            logAction('Excluir linhas selecionadas', activeTable, list.length + ' linha(s)');
+            selectedKeys.clear();
+            await loadRows();
+            msg(`${list.length} linha(s) excluída(s). Use "Desfazer última exclusão" se foi engano.`, 'ok');
+        } catch (e) { msg('Não foi possível excluir: ' + (e.message || e)); }
+    }
+    async function undoDelete() {
+        if (!lastDeleted || !lastDeleted.rows.length) { msg('Não há exclusão para desfazer nesta sessão.'); return; }
+        const { table, rows: list } = lastDeleted;
+        if (!confirm(`Reinserir ${list.length} linha(s) excluída(s) em "${table}"?`)) return;
+        try {
+            for (let i = 0; i < list.length; i += 500) { const { error } = await sb.from(table).insert(list.slice(i, i + 500)); if (error) throw error; }
+            logAction('Desfazer exclusão', table, list.length + ' linha(s) reinseridas');
+            lastDeleted = null;
+            if (activeTable === table) await loadRows();
+            msg(`${list.length} linha(s) restauradas em "${table}".`, 'ok');
+        } catch (e) { msg('Não foi possível desfazer: ' + (e.message || e)); }
+    }
+
+    // ==========================================================================
+    // Editar em lote
+    // ==========================================================================
+    function openBulk() {
+        if (!pkColumns.length) { msg('Esta tabela não tem chave primária detectada: edição em lote indisponível.'); return; }
+        const cols = columns.filter(c => !pkColumns.includes(c.column_name));
+        $('bulkCol').innerHTML = cols.map(c => `<option value="${esc(c.column_name)}">${esc(c.column_name)} (${esc(c.data_type || 'text')})</option>`).join('');
+        $('bulkVal').value = ''; $('bulkNull').checked = false;
+        const nSel = selectedRowObjects().length;
+        $('bulkSelLabel').textContent = `Linhas selecionadas (${nSel})`;
+        $('bulkAllLabel').textContent = `Todas as linhas da tela, com os filtros atuais (${rows.length.toLocaleString('pt-BR')})`;
+        document.querySelector('input[name="bulkScope"][value="' + (nSel ? 'sel' : 'all') + '"]').checked = true;
+        $('bulkError').style.display = 'none';
+        $('bulkModal').style.display = 'flex';
+    }
+    function closeBulk() { $('bulkModal').style.display = 'none'; }
+    async function runBulk() {
+        const box = $('bulkError'), col = $('bulkCol').value, meta = columns.find(c => c.column_name === col);
+        const scope = document.querySelector('input[name="bulkScope"]:checked').value;
+        const list = scope === 'sel' ? selectedRowObjects() : rows.slice();
+        const fail = t => { box.textContent = t; box.style.display = 'block'; };
+        if (loading) return fail('Aguarde terminar de carregar a tabela.');
+        if (!list.length) return fail('Nenhuma linha no escopo escolhido.');
+        let value;
+        if ($('bulkNull').checked) value = null;
+        else {
+            if ($('bulkVal').value.trim() === '') return fail('Digite o novo valor (ou marque "Gravar como vazio").');
+            const res = coerceValue(meta, $('bulkVal').value, undefined);
+            if (res.error) return fail(res.error);
+            value = res.value;
+        }
+        if (!confirm(`Alterar a coluna "${col}" para ${value === null ? 'vazio (NULL)' : '"' + value + '"'} em ${list.length.toLocaleString('pt-BR')} linha(s) de "${activeTable}"?`)) return;
+        const btn = $('bulkGo'); btn.disabled = true; btn.textContent = 'Aplicando...';
+        try {
+            if ($('bulkBackup').checked) downloadXlsx(list, `antes_lote_${activeTable}_${stamp()}.xlsx`, activeTable);
+            await runByPk(list, () => sb.from(activeTable).update({ [col]: value }));
+            logAction('Editar em lote', activeTable, `${col} = ${value === null ? 'NULL' : value} em ${list.length} linha(s)`);
+            closeBulk(); await loadRows();
+            msg(`${list.length.toLocaleString('pt-BR')} linha(s) atualizadas (${col}).`, 'ok');
+        } catch (e) { fail('Não foi possível alterar: ' + (e.message || e)); }
+        finally { btn.disabled = false; btn.textContent = 'Aplicar alteração'; }
+    }
+
+    // ==========================================================================
+    // Resumo, duplicados e estrutura
+    // ==========================================================================
+    function showStructure() {
+        openInfo('Estrutura de ' + activeTable,
+            '<table class="info-table"><thead><tr><th>#</th><th>Coluna</th><th>Tipo</th><th>Chave primária</th></tr></thead><tbody>' +
+            columns.map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.column_name)}</td><td>${esc(c.data_type || '')}</td><td>${pkColumns.includes(c.column_name) ? 'sim' : ''}</td></tr>`).join('') + '</tbody></table>');
+    }
+    function showSummary() {
+        if (loading) { msg('Aguarde terminar de carregar a tabela.'); return; }
+        if (!rows.length) { msg('Não há linhas carregadas para analisar.'); return; }
+        const blank = v => v === null || v === undefined || String(v).trim() === '';
+        const body = columns.map(c => {
+            const name = c.column_name, cnt = new Map(); let filled = 0;
+            rows.forEach(r => { const v = r[name]; if (blank(v)) return; filled++; const k = val(v); cnt.set(k, (cnt.get(k) || 0) + 1); });
+            let top = '', topN = 0; cnt.forEach((n, k) => { if (n > topN) { topN = n; top = k; } });
+            return `<tr><td>${esc(name)}</td><td>${filled.toLocaleString('pt-BR')}</td><td>${(rows.length - filled).toLocaleString('pt-BR')}</td><td>${cnt.size.toLocaleString('pt-BR')}</td><td>${topN > 1 ? esc(top.slice(0, 50)) + ' (' + topN.toLocaleString('pt-BR') + 'x)' : '—'}</td></tr>`;
+        }).join('');
+        openInfo('Resumo de ' + activeTable,
+            `<div class="small-note" style="margin:0 0 8px">${rows.length.toLocaleString('pt-BR')} linha(s) na tela (respeita os filtros atuais).</div>` +
+            '<div class="up-preview" style="max-height:38vh"><table class="info-table"><thead><tr><th>Coluna</th><th>Preenchidas</th><th>Vazias</th><th>Valores distintos</th><th>Mais repetido</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
+            '<div class="field" style="margin-top:12px"><label>Ver valores repetidos da coluna:</label><select onchange="showDup(this.value)"><option value="">Escolha...</option>' +
+            columns.map((c, i) => `<option value="${i}">${esc(c.column_name)}</option>`).join('') + '</select></div><div id="dupBox"></div>');
+    }
+    function showDup(i) {
+        const box = $('dupBox'); if (i === '') { box.innerHTML = ''; return; }
+        const name = columns[+i].column_name, cnt = new Map();
+        rows.forEach(r => { const v = r[name]; if (v === null || v === undefined || String(v).trim() === '') return; const k = val(v); cnt.set(k, (cnt.get(k) || 0) + 1); });
+        const dups = [...cnt.entries()].filter(e => e[1] > 1).sort((a, b) => b[1] - a[1]);
+        box.innerHTML = dups.length
+            ? `<div class="small-note">${dups.length.toLocaleString('pt-BR')} valor(es) repetido(s)${dups.length > 200 ? ' (mostrando 200)' : ''}.</div><div class="up-preview" style="max-height:30vh"><table class="info-table"><thead><tr><th>Valor</th><th>Vezes</th></tr></thead><tbody>` +
+              dups.slice(0, 200).map(e => `<tr><td>${esc(e[0].slice(0, 120))}</td><td>${e[1].toLocaleString('pt-BR')}</td></tr>`).join('') + '</tbody></table></div>'
+            : '<div class="small-note">Nenhum valor repetido nesta coluna.</div>';
+    }
+
+    // ==========================================================================
+    // Editor SQL (somente leitura)
+    // ==========================================================================
+    const SQL_PRESETS = [
+        ['Escolha um modelo...', ''],
+        ['Linhas da tabela aberta (100)', () => `select * from ${activeTable || 'nome_da_tabela'} limit 100`],
+        ['Contar linhas da tabela aberta', () => `select count(*) as total from ${activeTable || 'nome_da_tabela'}`],
+        ['Políticas RLS (quem pode o quê)', "select tablename, policyname, cmd, roles, qual as condicao_leitura, with_check as condicao_escrita from pg_policies where schemaname = 'public' order by tablename, policyname"],
+        ['Tabelas com RLS ativo/inativo', "select c.relname as tabela, c.relrowsecurity as rls_ativo from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by c.relname"],
+        ['Linhas estimadas por tabela', "select relname as tabela, n_live_tup as linhas_estimadas from pg_stat_user_tables where schemaname = 'public' order by n_live_tup desc"],
+        ['Permissões (grants) das tabelas', "select table_name, grantee, privilege_type from information_schema.role_table_grants where table_schema = 'public' order by table_name, grantee, privilege_type"],
+        ['Índices', "select tablename, indexname, indexdef from pg_indexes where schemaname = 'public' order by tablename, indexname"]
+    ];
+    function openSql() {
+        $('sqlPreset').innerHTML = SQL_PRESETS.map((p, i) => `<option value="${i}">${esc(p[0])}</option>`).join('');
+        $('sqlError').style.display = 'none'; $('sqlResult').style.display = 'none';
+        if (!$('sqlText').value.trim()) $('sqlText').value = activeTable ? `select * from ${activeTable} limit 100` : '';
+        $('sqlModal').style.display = 'flex';
+    }
+    function closeSql() { $('sqlModal').style.display = 'none'; }
+    function sqlPreset() {
+        const p = SQL_PRESETS[+$('sqlPreset').value][1];
+        if (p) $('sqlText').value = typeof p === 'function' ? p() : p;
+    }
+    async function runSql() {
+        const q = $('sqlText').value.trim(), err = $('sqlError'), out = $('sqlResult');
+        err.style.display = 'none'; out.style.display = 'none';
+        if (!sb) { err.textContent = 'Conecte primeiro.'; err.style.display = 'block'; return; }
+        if (!/^(select|with)\s/i.test(q)) { err.textContent = 'Somente consultas que começam com SELECT (ou WITH) são permitidas.'; err.style.display = 'block'; return; }
+        const btn = $('sqlGo'); btn.disabled = true; btn.textContent = 'Executando...';
+        try {
+            const { data, error } = await sb.rpc('painel_executar_select', { consulta: q });
+            if (error) {
+                const missing = /painel_executar_select|schema cache|PGRST202/i.test(error.message + (error.code || ''));
+                throw new Error(missing ? 'A função do editor SQL ainda não está instalada neste projeto. Use "Instalar funções SQL no projeto" no menu lateral, rode o SQL no Supabase e tente de novo.' : error.message);
+            }
+            const list = Array.isArray(data) ? data : [];
+            logAction('Consulta SQL', activeTable || '', q.replace(/\s+/g, ' ').slice(0, 200));
+            $('sqlStatus').textContent = `${list.length.toLocaleString('pt-BR')} linha(s)${list.length >= 1000 ? ' (limite de 1000 atingido)' : ''}.`;
+            if (!list.length) { out.innerHTML = '<div class="muted" style="padding:10px">Nenhuma linha retornada.</div>'; }
+            else {
+                const keys = Object.keys(list[0]);
+                out.innerHTML = '<table><thead><tr>' + keys.map(k => `<th>${esc(k)}</th>`).join('') + '</tr></thead><tbody>' +
+                    list.map(r => '<tr>' + keys.map(k => { const v = r[k]; return `<td title="${esc(val(v === undefined ? null : v))}">${v === null ? '<span class="null">NULL</span>' : esc(val(v))}</td>`; }).join('') + '</tr>').join('') + '</tbody></table>';
+            }
+            out.style.display = 'block';
+        } catch (e) { err.textContent = e.message || String(e); err.style.display = 'block'; }
+        finally { btn.disabled = false; btn.textContent = 'Executar'; }
+    }
+
+
+    // ==========================================================================
+    // Formulário móvel + aplicar coluna a coluna (tabela de preparação ao vivo)
+    // ==========================================================================
+    let upPos = null;
+    function placeUpload(x, y) {
+        const m = document.querySelector('#uploadModal .modal'), w = m.offsetWidth;
+        x = Math.max(-w + 90, Math.min(window.innerWidth - 90, x));
+        y = Math.max(0, Math.min(window.innerHeight - 40, y));
+        m.style.left = x + 'px'; m.style.top = y + 'px'; upPos = { x, y };
+    }
+    function showUploadForm() {
+        $('uploadModal').style.display = 'flex';
+        const m = document.querySelector('#uploadModal .modal');
+        if (upPos) placeUpload(upPos.x, upPos.y);
+        else placeUpload(window.innerWidth - m.offsetWidth - 24, 70);
+        renderStage();
+    }
+    function hideUploadForm() { $('uploadModal').style.display = 'none'; renderStage(); }
+    function cancelUpload() {
+        if (up && Object.keys(up.applied || {}).length && !confirm('Cancelar a preparação? As colunas aplicadas serão descartadas (nada foi enviado ao Supabase).')) return;
+        closeUpload();
+    }
+    (function initUploadDrag() {
+        const m = document.querySelector('#uploadModal .modal'), h = $('upDrag'); let d = null;
+        h.addEventListener('pointerdown', e => { const r = m.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top }; h.setPointerCapture(e.pointerId); e.preventDefault(); });
+        h.addEventListener('pointermove', e => { if (d) placeUpload(e.clientX - d.dx, e.clientY - d.dy); });
+        const end = e => { if (!d) return; d = null; try { h.releasePointerCapture(e.pointerId); } catch (x) { } };
+        h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+        window.addEventListener('resize', () => { if (upPos) placeUpload(upPos.x, upPos.y); });
+    })();
+
+    function upBoxHtml(m) {
+        const idx = up.meta.indexOf(m), c = m.column_name, sel = up.map[c], ap = up.applied[c];
+        const isApplied = ap !== undefined && ap === sel, state = isApplied ? 'applied' : (ap !== undefined ? 'dirty' : '');
+        const opts = '<option value="">— não preencher —</option>' + up.headers.map((h, i) => `<option value="${i}" ${sel === i ? 'selected' : ''}>${esc(h)}  [${up.letters[i]}]</option>`).join('');
+        const btn = isApplied
+            ? `<button class="btn2 btn-small" onclick="upUnapply(${idx})" title="Tirar esta coluna da tabela de preparação">✓ Aplicada · remover</button>`
+            : `<button class="btn-small" onclick="upApply(${idx})">${ap !== undefined ? 'Reaplicar' : 'Aplicar'}</button>`;
+        return `<div class="map-box ${state}" id="mapbox-${idx}"><label>${esc(c)} <span class="muted">(${esc(m.data_type || 'text')})</span></label><div class="mb-row"><select data-col="${esc(c)}" onchange="upMapChanged(this)">${opts}</select>${btn}</div></div>`;
+    }
+    function upBoxUpdate(col) {
+        const m = up.meta.find(x => x.column_name === col), el = m && $('mapbox-' + up.meta.indexOf(m));
+        if (el) el.outerHTML = upBoxHtml(m);
+    }
+    function upApply(idx) {
+        const col = up.meta[idx].column_name;
+        if (up.map[col] === undefined) { upErr('Escolha primeiro a coluna da planilha para "' + col + '".'); return; }
+        upErr('');
+        up.applied[col] = up.map[col];
+        upBoxUpdate(col); upRefresh(); renderStage(col);
+    }
+    function upUnapply(idx) {
+        const col = up.meta[idx].column_name;
+        delete up.applied[col];
+        upBoxUpdate(col); upRefresh(); renderStage();
+    }
+    function upApplyAll() {
+        up.meta.forEach(m => { if (up.map[m.column_name] !== undefined) up.applied[m.column_name] = up.map[m.column_name]; });
+        $('upMap').innerHTML = up.meta.map(upBoxHtml).join(''); upRefresh(); renderStage('*');
+    }
+    function upClearApplied() {
+        up.applied = {};
+        $('upMap').innerHTML = up.meta.map(upBoxHtml).join(''); upRefresh(); renderStage();
+    }
+
+    function stageCell(v) {
+        if (v === null || v === undefined) return '';
+        if (v instanceof Date) return dateParts(v).date;
+        return String(v);
+    }
+    function buildStaged(flashCol) {
+        // linhas novas com as MESMAS colunas da tabela aberta
+        if (!up || !up.wb || up.table !== activeTable || !Object.keys(up.applied).length) { stagedHtml = ''; stagedCount = 0; return; }
+        const shown = upDataRows().slice(0, 200);
+        stagedHtml = shown.map(r => '<tr class="staged-row"><td class="check-col" title="Linha nova: ainda não enviada">＋</td>' + columns.map(c => {
+            const ap = up.applied[c.column_name];
+            if (ap === undefined) return '<td class="off">·</td>';
+            const t = stageCell(r[ap]), fl = (flashCol === c.column_name || flashCol === '*') ? ' class="flash"' : '';
+            return `<td${fl} title="${esc(t)}">${esc(t)}</td>`;
+        }).join('') + '<td><span class="staged-tag">nova</span></td></tr>').join('');
+        stagedCount = shown.length;
+    }
+    function renderStage(flashCol) {
+        const box = $('stagePanel'); if (!box) return;
+        buildStaged(flashCol);
+        if (flashCol) setTimeout(() => { buildStaged(null); }, 1800);
+        if (typeof renderWindow === 'function' && $('tbody')) renderWindow(true);
+        if (!up) { box.style.display = 'none'; box.innerHTML = ''; return; }
+        box.style.display = 'block';
+        const nApplied = Object.keys(up.applied || {}).length, formOpen = $('uploadModal').style.display !== 'none';
+        const canSend = nApplied && up.wb && !formOpen;
+        const buttons = `<button class="btn2 btn-small" onclick="showUploadForm()" ${formOpen ? 'style="display:none"' : ''}>Abrir formulário</button>
+            <button class="btn-small" onclick="runUpload()" ${canSend ? '' : 'disabled'} title="${formOpen ? 'Feche o formulário para poder subir' : ''}">⬆ Subir para o Supabase</button>
+            <button class="btn2 btn-small" onclick="cancelUpload()">Cancelar preparação</button>`;
+        let info;
+        if (!up.wb) info = 'Aguardando a planilha: escolha o arquivo no formulário.';
+        else {
+            const n = upDataRows().length;
+            info = `${n.toLocaleString('pt-BR')} linha(s) da planilha · ${nApplied} de ${up.meta.length} coluna(s) aplicada(s) · nada foi enviado ainda. `;
+            if (up.table !== activeTable) info += `⚠ Abra a tabela "${up.table}" para ver as linhas novas.`;
+            else if (!nApplied) info += 'Aplique colunas no formulário: elas aparecem em amarelo no topo da tabela.';
+            else if (formOpen) info += 'As linhas amarelas no topo da tabela mostram o que foi aplicado. Feche o formulário para poder subir.';
+            else info += `Confira as linhas amarelas no topo da tabela${n > 200 ? ' (mostra as 200 primeiras)' : ''} e clique em subir.`;
+        }
+        box.innerHTML = `<div class="stage-head"><div class="st-title">Preparação do upload → ${esc(up.table)}<small>${esc(info)}</small></div>${buttons}</div>
+            <div class="up-progress" id="stProgress"><div id="stBar"></div></div>
+            <div class="small-note" id="stageMsg" style="margin-top:6px"></div>`;
+    }
+    function setUpStatus(t) { const a = $('upStatus'), b = $('stageMsg'); if (a) a.textContent = t; if (b) b.textContent = t; }
+    function setUpBar(w) { const a = $('upBar'), b = $('stBar'), p = $('stProgress'); if (a) a.style.width = w; if (b) b.style.width = w; if (p) p.style.display = 'block'; }
+
+    function applySbAction() {
+        const act = $('sbAction').value;
+        if (!act) { msg('Escolha uma ação na lista "Ação Supabase" e clique em Aplicar.'); return; }
+        if (act === 'historico') { showHistory(); return; }
+        if (!sb) { msg('Conecte primeiro.'); return; }
+        if (act === 'sql') { openSql(); return; }
+        if (act === 'desfazer') { undoDelete(); return; }
+        if (!activeTable) { msg('Abra uma tabela primeiro.'); return; }
+        const enc = encodeURIComponent(activeTable);
+        switch (act) {
+            case 'limpar': askClear(enc); break;
+            case 'subir': openUpload(enc); break;
+            case 'inserir': openRowForm(null); break;
+            case 'subir-pend': uploadPending(); break;
+            case 'excluir-sel': deleteSelectedRows(); break;
+            case 'lote': openBulk(); break;
+            case 'backup': doBackupAction(); break;
+            case 'resumo': showSummary(); break;
+            case 'estrutura': showStructure(); break;
+        }
+    }
+
+    function askClear(encoded) {
+        if (!sb) { msg('Conecte primeiro.'); return; }
+        const name = decodeURIComponent(encoded);
+        if (!PROJECTS[currentProject].match(name)) { msg('A tabela não pertence a este painel.'); return; }
+        clearTarget = name;
+        $('clearName').textContent = name;
+        $('clearConfirmInput').value = '';
+        $('clearGo').disabled = true;
+        $('clearError').style.display = 'none';
+        $('clearModal').style.display = 'flex';
+        setTimeout(() => $('clearConfirmInput').focus(), 50);
+    }
+    function closeClear() { $('clearModal').style.display = 'none'; clearTarget = null; }
+    function checkClearInput() { $('clearGo').disabled = $('clearConfirmInput').value.trim() !== clearTarget; }
+
+    async function countRows(name) {
+        const { count, error } = await sb.from(name).select('*', { count: 'exact', head: true });
+        if (error) throw error;
+        return count || 0;
+    }
+
+    async function wipeTable(name) {
+        const t = tableByName(name);
+        const cols = [];
+        if (t) { (t.pk || []).forEach(c => cols.push(c)); t.columns.forEach(c => { if (!cols.includes(c.column_name)) cols.push(c.column_name); }); }
+        if (!cols.length) throw new Error('Não foi possível identificar colunas da tabela para montar o filtro de exclusão.');
+        const before = await countRows(name);
+        if (!before) return { before: 0, after: 0 };
+        let after = before;
+        for (const col of cols.slice(0, 6)) {
+            const { error } = await sb.from(name).delete().not(col, 'is', null);
+            if (error) throw error;
+            after = await countRows(name);
+            if (!after) break;
+        }
+        return { before, after };
+    }
+
+    async function runClear() {
+        if (!clearTarget) return;
+        const name = clearTarget, btn = $('clearGo');
+        btn.disabled = true; btn.textContent = 'Apagando...';
+        try {
+            if ($('clearBackup').checked) { btn.textContent = 'Gerando backup...'; await backupTable(name); }
+            btn.textContent = 'Apagando...';
+            const { before, after } = await wipeTable(name);
+            logAction('Limpar dados da tabela', name, before + ' linha(s) apagadas, restaram ' + after);
+            closeClear();
+            if (activeTable === name) await loadRows();
+            if (after > 0) msg(`Foram apagadas ${before - after} de ${before} linhas de "${name}". Restaram ${after}: provavelmente a permissão (RLS) não deixa excluir todas.`, 'error');
+            else msg(`Dados de "${name}" apagados (${before} linha(s)). A tabela continua existindo.`, 'ok');
+        } catch (e) {
+            const box = $('clearError'); box.textContent = 'Não foi possível apagar: ' + (e.message || e); box.style.display = 'block';
+        } finally { btn.textContent = 'Apagar dados'; checkClearInput(); }
+    }
+
+    // ==========================================================================
+    // Subir planilha (xlsx, xlsm, xlsb, xls) para a tabela
+    // ==========================================================================
+    let up = null;   // { table, meta[], wb, aoa[], headers[], map{} }
+
+    function normKey(v) { return String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+    function openUpload(encoded) {
+        if (!sb) { msg('Conecte primeiro.'); return; }
+        const name = decodeURIComponent(encoded), t = tableByName(name);
+        if (!t) { msg('Tabela não encontrada.'); return; }
+        if (!window.XLSX) { msg('Biblioteca de leitura de planilhas não carregada. Verifique a internet.'); return; }
+        if (up && up.table === name) { showUploadForm(); return; }
+        up = { table: name, meta: t.columns, wb: null, aoa: [], headers: [], map: {}, applied: {} };
+        $('upTableName').textContent = name;
+        $('upFile').value = '';
+        ['upStep2', 'upStep3', 'upStep4'].forEach(id => $(id).style.display = 'none');
+        $('upError').style.display = 'none'; $('upProgress').style.display = 'none'; $('upStatus').textContent = '';
+        $('upWipe').checked = false; $('upGo').disabled = true; $('upGo').textContent = 'Subir para o Supabase';
+        $('upHeaderRow').value = 1; $('upMarker').value = 'NTE';
+        showUploadForm(); renderStage();
+    }
+    function closeUpload() { $('uploadModal').style.display = 'none'; up = null; renderStage(); }
+    function upErr(text) { const b = $('upError'); if (!text) { b.style.display = 'none'; return; } b.textContent = text; b.style.display = 'block'; if ($('uploadModal').style.display === 'none') msg(text.replace(/\n/g, ' · ')); }
+
+    async function upFileChosen(file) {
+        if (!file || !up) return;
+        upErr('');
+        try {
+            const buf = await file.arrayBuffer();
+            up.wb = XLSX.read(buf, { type: 'array', cellDates: true });
+            const names = up.wb.SheetNames;
+            if (!names.length) throw new Error('A pasta de trabalho não tem abas.');
+            $('upSheet').innerHTML = names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+            $('upStep2').style.display = 'block';
+            $('upSheetInfo').textContent = `${names.length} aba(s) encontrada(s) em "${file.name}".`;
+            upSheetChanged();
+        } catch (e) { upErr('Não foi possível ler a planilha: ' + (e.message || e)); }
+    }
+
+    function upDetectHeader(aoa, marker) {
+        const m = normKey(marker);
+        if (!m) return -1;
+        const lim = Math.min(aoa.length, 300);
+        for (let k = 0; k < lim; k++) if ((aoa[k] || []).some(c => c !== null && c !== undefined && normKey(c) === m)) return k;
+        return -1;
+    }
+
+    // Troca de aba ou do texto-marcador: lê a aba e procura o cabeçalho sozinho
+    function upSheetChanged() {
+        if (!up || !up.wb) return;
+        const ws = up.wb.Sheets[$('upSheet').value];
+        const ref = ws && ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']) : { s: { r: 0, c: 0 } };
+        up.rowOffset = ref.s.r; up.colOffset = ref.s.c;
+        up.aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: true });
+        const marker = $('upMarker').value.trim();
+        const k = upDetectHeader(up.aoa, marker);
+        if (k >= 0) { up.headIdx = k; $('upHeaderRow').value = up.rowOffset + k + 1; up.found = true; }
+        else {
+            up.found = false;
+            up.headIdx = Math.max(0, (parseInt($('upHeaderRow').value, 10) || 1) - 1 - up.rowOffset);
+        }
+        upBuild();
+    }
+
+    // Você mexeu na caixa "Linha": usa exatamente essa linha como cabeçalho
+    function upHeaderChanged() {
+        if (!up || !up.wb) return;
+        up.found = null;
+        up.headIdx = Math.max(0, (parseInt($('upHeaderRow').value, 10) || 1) - 1 - up.rowOffset);
+        upBuild();
+    }
+
+    function upBuild() {
+        const headRow = up.aoa[up.headIdx] || [];
+        const width = Math.max(headRow.length, ...up.aoa.slice(up.headIdx + 1, up.headIdx + 51).map(r => r.length), 0);
+        up.headers = Array.from({ length: width }, (_, i) => {
+            const h = headRow[i];
+            return (h === null || h === undefined || String(h).trim() === '') ? 'Coluna ' + XLSX.utils.encode_col(i + up.colOffset) + ' (sem título)' : String(h).trim();
+        });
+        up.letters = up.headers.map((_, i) => XLSX.utils.encode_col(i + up.colOffset));
+        const excelRow = up.rowOffset + up.headIdx + 1, marker = $('upMarker').value.trim();
+        const status = up.found === true ? `Cabeçalho encontrado na linha ${excelRow} (achou "${marker}").`
+            : up.found === false ? `⚠ Não achei "${marker}" nas primeiras 300 linhas desta aba. Usando a linha ${excelRow} como cabeçalho; troque o texto ou o número da linha.`
+            : `Cabeçalho na linha ${excelRow} (definida por você).`;
+        $('upSheetInfo').textContent = `${status} Aba "${$('upSheet').value}": ${up.headers.length} coluna(s), ${upDataRows().length} linha(s) de dados.`;
+        // mapeamento automático por nome igual
+        const byNorm = new Map(); up.headers.forEach((h, i) => { const k = normKey(h); if (!byNorm.has(k)) byNorm.set(k, i); });
+        up.map = {};
+        up.meta.forEach(m => { const i = byNorm.get(normKey(m.column_name)); if (i !== undefined) up.map[m.column_name] = i; });
+        up.applied = {};
+        $('upMap').innerHTML = up.meta.map(upBoxHtml).join('');
+        $('upStep3').style.display = 'block'; $('upStep4').style.display = 'block';
+        upRefresh(); renderStage();
+    }
+
+    function upMapChanged(sel) {
+        const c = sel.getAttribute('data-col');
+        if (sel.value === '') delete up.map[c]; else up.map[c] = Number(sel.value);
+        upBoxUpdate(c);
+    }
+
+    function upDataRows() {
+        const out = [];
+        for (let k = up.headIdx + 1; k < up.aoa.length; k++) {
+            const r = up.aoa[k];
+            if (r && r.some(v => v !== null && v !== undefined && String(v).trim() !== '')) { r.__x = up.rowOffset + k + 1; out.push(r); }
+        }
+        return out;
+    }
+
+    function upRefresh() {
+        const cols = up.meta.filter(m => up.applied[m.column_name] !== undefined);
+        const rows5 = upDataRows().slice(0, 5);
+        $('upPreview').innerHTML = cols.length
+            ? '<table><thead><tr>' + cols.map(m => `<th>${esc(m.column_name)}</th>`).join('') + '</tr></thead><tbody>' +
+              rows5.map(r => '<tr>' + cols.map(m => { const v = r[up.applied[m.column_name]]; return `<td>${esc(v instanceof Date ? v.toISOString().slice(0, 10) : v)}</td>`; }).join('') + '</tr>').join('') + '</tbody></table>'
+            : '<div class="muted" style="padding:10px">Nenhuma coluna aplicada ainda.</div>';
+        $('upGo').disabled = !cols.length || !upDataRows().length;
+        $('upStatus').textContent = cols.length ? `${cols.length} coluna(s) aplicada(s) · ${upDataRows().length} linha(s) para subir.` : 'Nenhuma coluna aplicada ainda: escolha a coluna e clique em Aplicar.';
+        const data = upDataRows(), notes = [];
+        const blank = v => v === null || v === undefined || String(v).trim() === '';
+        cols.forEach(m => { const i = up.applied[m.column_name], n = data.filter(r => blank(r[i])).length; if (n) notes.push(`${m.column_name}: ${n} vazia(s)`); });
+        const pks = ((tableByName(up.table) || {}).pk || []).filter(k => up.applied[k] !== undefined);
+        if (pks.length) {
+            const seen = new Set(); let dup = 0;
+            data.forEach(r => { const key = JSON.stringify(pks.map(k => r[up.applied[k]])); if (seen.has(key)) dup++; else seen.add(key); });
+            if (dup) notes.unshift(`⚠ ${dup} linha(s) repetida(s) na chave primária (${pks.join(', ')}) — o envio vai falhar`);
+        }
+        $('upCheck').textContent = cols.length ? (notes.length ? 'Conferência: ' + notes.join(' · ') : 'Conferência: nenhuma célula vazia nas colunas ligadas.') : '';
+    }
+
+    function dateParts(d) {
+        const r = new Date(Math.round(d.getTime() / 60000) * 60000);   // corrige pequena imprecisão do leitor
+        const p = n => String(n).padStart(2, '0');
+        return { date: `${r.getFullYear()}-${p(r.getMonth() + 1)}-${p(r.getDate())}`, time: `${p(r.getHours())}:${p(r.getMinutes())}:${p(r.getSeconds())}` };
+    }
+
+    function upConvert(meta, v) {
+        const name = meta.column_name, type = String(meta.data_type || '').toLowerCase().trim();
+        if (v === null || v === undefined) return { value: null };
+        if (typeof v === 'string') { v = v.trim(); if (v === '') return { value: null }; }
+        if (NUM_RE.test(type)) {
+            let n;
+            if (typeof v === 'number') n = v;
+            else if (typeof v === 'boolean') n = v ? 1 : 0;
+            else if (v instanceof Date) return { error: `"${name}" é numérica, mas a célula tem uma data.` };
+            else { const t = parseBrNumber(v, colKind(name) === 'money'); n = t === null ? NaN : Number(t); }
+            if (!Number.isFinite(n)) return { error: `"${name}": "${v}" não é um número válido.` };
+            if (INT_RE.test(type) && !Number.isInteger(n)) return { error: `"${name}": "${v}" precisa ser inteiro.` };
+            return { value: n };
+        }
+        if (type === 'date') {
+            if (v instanceof Date) return { value: dateParts(v).date };
+            const m = String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            return { value: m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : String(v) };
+        }
+        if (type.startsWith('timestamp')) {
+            if (v instanceof Date) { const p = dateParts(v); return { value: p.date + 'T' + p.time }; }
+            return { value: String(v) };
+        }
+        if (type === 'boolean') {
+            if (typeof v === 'boolean') return { value: v };
+            const t = String(v).toLowerCase();
+            if (['true', 't', '1', 'sim', 's', 'yes'].includes(t)) return { value: true };
+            if (['false', 'f', '0', 'nao', 'não', 'n', 'no'].includes(t)) return { value: false };
+            return { error: `"${name}": use true/false ou sim/não (veio "${v}").` };
+        }
+        if (type.includes('json')) {
+            if (typeof v === 'string') { try { return { value: JSON.parse(v) }; } catch { return { error: `"${name}": JSON inválido.` }; } }
+            return { value: v };
+        }
+        if (v instanceof Date) return { value: dateParts(v).date };
+        return { value: textValue(colKind(name), typeof v === 'number' ? String(v) : v) };
+    }
+
+    async function runUpload() {
+        if (!up || !sb) return;
+        if ($('uploadModal').style.display !== 'none') { msg('Feche o formulário (botão "Fechar formulário e conferir") antes de subir.'); return; }
+        upErr('');
+        const cols = up.meta.filter(m => up.applied[m.column_name] !== undefined);
+        const src = upDataRows(), records = [], errors = [];
+        src.forEach((r, i) => {
+            const rec = {};
+            cols.forEach(m => {
+                const c = upConvert(m, r[up.applied[m.column_name]]);
+                if (c.error) { if (errors.length < 8) errors.push(`Linha ${r.__x} da planilha — ${c.error}`); }
+                else rec[m.column_name] = c.value;
+            });
+            records.push(rec);
+        });
+        if (errors.length) { upErr('Corrija antes de subir (nada foi enviado):\n' + errors.join('\n')); return; }
+        const wipe = $('upWipe').checked;
+        if (!confirm(`Subir ${records.length} linha(s) para "${up.table}"${wipe ? ', apagando antes todos os dados atuais da tabela' : ''}?`)) return;
+        const name = up.table, btn = $('upGo');
+        btn.disabled = true; btn.textContent = 'Enviando...';
+        $('upProgress').style.display = 'block'; setUpBar('0%');
+        try {
+            if (wipe) {
+                setUpStatus('Gerando backup...');
+                await backupTable(name);
+                setUpStatus('Apagando dados atuais...');
+                const w = await wipeTable(name);
+                if (w.after > 0) throw new Error(`Não foi possível apagar todos os dados antes (restaram ${w.after}). Nada foi enviado.`);
+            }
+            const BATCH = 500;
+            for (let i = 0; i < records.length; i += BATCH) {
+                const part = records.slice(i, i + BATCH);
+                const { error } = await sb.from(name).insert(part);
+                if (error) throw new Error(`Falha nas linhas ${i + 1}–${i + part.length}: ${error.message}. Linhas anteriores já foram enviadas (${i}).`);
+                setUpBar(Math.round(Math.min(i + BATCH, records.length) / records.length * 100) + '%');
+                setUpStatus(`Enviadas ${Math.min(i + BATCH, records.length)} de ${records.length}...`);
+            }
+            const done = records.length;
+            logAction('Subir planilha', name, done + ' linha(s)' + (wipe ? ' (após limpar a tabela)' : ''));
+            closeUpload();
+            if (activeTable === name) await loadRows();
+            msg(`${done} linha(s) enviadas para "${name}".`, 'ok');
+        } catch (e) {
+            upErr('Erro no envio: ' + (e.message || e));
+            setUpStatus('');
+        } finally { btn.textContent = 'Subir para o Supabase'; if (up) btn.disabled = false; }
+    }
+
+
+    function exportCsv() {
+        const data = exportRows();
+        if (!data.length) { msg('Não há registros para exportar.'); return; }
+        const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+        const kinds = columns.map(c => colKind(c.column_name));
+        const cell = (r, i) => {
+            const v = r[columns[i].column_name], k = kinds[i];
+            if (v === null || v === undefined) return q('');
+            if (k === 'money') { const n = parseNum(v); return q(isNaN(n) ? val(v) : fmtBR(n)); }
+            if (k === 'cpf' || k === 'card') { const s = textValue(k, val(v)); return /^\d+$/.test(s) ? '="' + s + '"' : q(s); }
+            return q(val(v));
+        };
+        const lines = [columns.map(c => q(c.column_name)).join(';'), ...data.map(r => columns.map((c, i) => cell(r, i)).join(';'))];
+        const a = document.createElement('a'), url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+        a.href = url; a.download = activeTable + '_' + stamp() + '.csv'; a.click(); URL.revokeObjectURL(url);
+    }
+
+    async function exportXlsx() {
+        const data = exportRows();
+        if (!data.length) { msg('Não há registros para exportar.'); return; }
+        if (!window.ExcelJS) { msg('Biblioteca ExcelJS não carregada. Verifique a internet.'); return; }
+        const BLUE = 'FF1F5AA8', kinds = columns.map(c => colKind(c.column_name));
+        const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(activeTable.replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 31));
+        const paint = row => row.eachCell({ includeEmpty: true }, c => {
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BLUE } };
+            c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+            c.alignment = { vertical: 'middle' };
+        });
+        paint(ws.addRow(columns.map(c => c.column_name)));
+        const sums = columns.map(() => 0);
+        data.forEach(r => {
+            const row = ws.addRow(columns.map((c, i) => {
+                const v = r[c.column_name], k = kinds[i];
+                if (v === null || v === undefined) return null;
+                if (k === 'cpf' || k === 'card') return textValue(k, val(v));
+                if (k === 'money') { const n = parseNum(v); if (!isNaN(n)) { sums[i] += n; return n; } return val(v); }
+                if (typeof v === 'number') return Number.isSafeInteger(v) || !Number.isInteger(v) ? v : String(v);
+                return val(v);
+            }));
+            kinds.forEach((k, i) => {
+                const cell = row.getCell(i + 1);
+                if (k === 'cpf' || k === 'card') { cell.numFmt = '@'; if (cell.value !== null) cell.value = String(cell.value); }
+                else if (k === 'money' && typeof cell.value === 'number') cell.numFmt = '#,##0.00';
+            });
+        });
+        const first = ws.rowCount >= 2 ? 2 : 1, last = ws.rowCount;
+        const colLetter = n => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+        const totalRow = ws.addRow(columns.map(() => null));
+        let labelCol = kinds.findIndex(k => k !== 'money'); if (labelCol < 0) labelCol = 0;
+        totalRow.getCell(labelCol + 1).value = 'TOTAL GERAL';
+        kinds.forEach((k, i) => {
+            if (k === 'money') {
+                const L = colLetter(i + 1);
+                totalRow.getCell(i + 1).value = { formula: `SUM(${L}${first}:${L}${last})`, result: Math.round(sums[i] * 100) / 100 };
+                totalRow.getCell(i + 1).numFmt = '#,##0.00';
+            }
+        });
+        paint(totalRow);
+        columns.forEach((c, i) => {
+            const k = kinds[i];
+            ws.getColumn(i + 1).width = k === 'card' ? 22 : k === 'cpf' ? 15 : Math.min(40, Math.max(12, String(c.column_name).length + 4));
+        });
+        ws.views = [{ state: 'frozen', ySplit: 1 }];
+        ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
+        try {
+            const buf = await wb.xlsx.writeBuffer();
+            const a = document.createElement('a'), url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+            a.href = url; a.download = activeTable + '_' + stamp() + '.xlsx'; a.click(); URL.revokeObjectURL(url);
+            msg('Excel gerado com ' + data.length.toLocaleString('pt-BR') + ' linha(s)' + (selectedKeys.size ? ' selecionada(s)' : '') + ' + TOTAL GERAL.', 'ok');
+        } catch (e) { msg('Falha ao gerar o Excel: ' + e.message); }
+    }
+
+    // ==========================================================================
+    // Inicialização
+    // ==========================================================================
+    if (window.matchMedia('(max-width:540px)').matches) document.body.classList.add('collapsed');
+    $('userEmail').value = DEFAULT_EMAIL;
+    $('userPassword').value = DEFAULT_PASSWORD;
+    applyProjectUI();
+    setTheme('dark');
+    $('projectUrl').value = PROJECTS[currentProject].url;
+    $('anonKey').value = PROJECTS[currentProject].key;
+</script>
+
+<script>
+(function(){
+    var LINKS = [{"n": "gerenciar-db-supabase", "u": "https://devfjss.github.io/gerenciar-db-supabase/"}, {"n": "teste-nova-nt", "u": "https://devfjss.github.io/teste-nova-nt/"}, {"n": "analiza-valor-nota", "u": "https://devfjss.github.io/analiza-valor-nota/"}, {"n": "controle-cartao-pnae", "u": "https://devfjss.github.io/controle-cartao-pnae/"}, {"n": "controle-cartao-faed", "u": "https://devfjss.github.io/controle-cartao-faed/"}, {"n": "controle-cartao-manutencao", "u": "https://devfjss.github.io/controle-cartao-manutencao/"}, {"n": "link-sistema-escolar-pnae", "u": "https://devfjss.github.io/link-sistema-escolar-pnae/"}, {"n": "link-direto-sistema-escolar", "u": "https://devfjss.github.io/link-direto-sistema-escolar/"}, {"n": "link-sistema-escolar-manut", "u": "https://devfjss.github.io/link-sistema-escolar-manut/"}, {"n": "backup-cartao-manutencao", "u": "https://devfjss.github.io/backup-cartao-manutencao/"}, {"n": "backup-cartao-faed", "u": "https://devfjss.github.io/backup-cartao-faed/"}, {"n": "backup-cartao-pnae", "u": "https://devfjss.github.io/backup-cartao-pnae/"}, {"n": "gitdesktop", "u": "https://devfjss.github.io/gitdesktop/"}, {"n": "ImportarPlanilha", "u": "https://devfjss.github.io/ImportarPlanilha/"}, {"n": "gerenciar-supabase", "u": "https://devfjss.github.io/gerenciar-supabase/"}, {"n": "site-faed", "u": "https://devfjss.github.io/site-faed/"}, {"n": "central-automacao-cdf-2026", "u": "https://devfjss.github.io/central-automacao-cdf-2026/"}, {"n": "projeto-malote", "u": "https://devfjss.github.io/projeto-malote/"}, {"n": "modelo-gerar-remessa-manut", "u": null}, {"n": "login-central-acesso", "u": "https://devfjss.github.io/login-central-acesso/"}, {"n": "tela-nova-central", "u": "https://devfjss.github.io/tela-nova-central/"}, {"n": "painel-retorno-433-435", "u": "https://devfjss.github.io/painel-retorno-433-435/"}, {"n": "consulta-saldo-bb", "u": "https://devfjss.github.io/consulta-saldo-bb/"}, {"n": "teste-saldo-bb", "u": "https://devfjss.github.io/teste-saldo-bb/"}, {"n": "painel-implantar-limites", "u": "https://devfjss.github.io/painel-implantar-limites/"}, {"n": "pesquisar-gerador-pnae", "u": "https://devfjss.github.io/pesquisar-gerador-pnae/"}, {"n": "pesquisar-gerador-faed", "u": "https://devfjss.github.io/pesquisar-gerador-faed/"}, {"n": "pesquisar-gerador-manutencao", "u": "https://devfjss.github.io/pesquisar-gerador-manutencao/"}, {"n": "web-despesas-pnae", "u": "https://devfjss.github.io/web-despesas-pnae/"}, {"n": "gerar-limite-manutencao", "u": "https://devfjss.github.io/gerar-limite-manutencao/"}, {"n": "web-despesas-manutencao", "u": "https://devfjss.github.io/web-despesas-manutencao/"}, {"n": "web-despesas-faed", "u": "https://devfjss.github.io/web-despesas-faed/"}, {"n": "SubirPlanilha", "u": "https://devfjss.github.io/SubirPlanilha/"}, {"n": "Cadastro-PNAE", "u": "https://devfjss.github.io/Cadastro-PNAE/"}, {"n": "login-nota-tecnica-cdf", "u": "https://devfjss.github.io/login-nota-tecnica-cdf/"}, {"n": "area-de-teste", "u": "https://devfjss.github.io/area-de-teste/"}, {"n": "nota-tecnica-cdf", "u": "https://devfjss.github.io/nota-tecnica-cdf/"}, {"n": "pesquisar-dados-cdf", "u": "https://devfjss.github.io/pesquisar-dados-cdf/"}, {"n": "novo-leiaute-nota", "u": "https://devfjss.github.io/novo-leiaute-nota/"}];
+    var KEY = 'validacaoLinks';
+    var done = {};
+    try { done = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e) { done = {}; }
+    function save(){ try { localStorage.setItem(KEY, JSON.stringify(done)); } catch(e) {} }
+    function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+    function updateCount(){
+        var total = LINKS.length, ok = LINKS.filter(function(l){ return done[l.n]; }).length;
+        document.getElementById('linkCount').textContent = ok + '/' + total;
+        document.getElementById('linkBar').style.width = (ok / total * 100) + '%';
+    }
+    window.renderLinks = function(){
+        var q = (document.getElementById('linkSearch').value || '').toLowerCase();
+        var box = document.getElementById('linkList');
+        box.innerHTML = LINKS.map(function(l, i){
+            if (q && l.n.toLowerCase().indexOf(q) < 0) return '';
+            var link = l.u
+                ? '<a href="' + esc(l.u) + '" target="_blank" rel="noopener">' + esc(l.u) + '</a>'
+                : '<span class="li-private">Repositório privado — sem link ativo</span>';
+            return '<div class="link-item' + (done[l.n] ? ' ok' : '') + '">' +
+                '<input type="checkbox" data-n="' + esc(l.n) + '"' + (done[l.n] ? ' checked' : '') + '>' +
+                '<div class="li-body"><div class="li-name">' + (i + 1) + '. ' + esc(l.n) + '</div>' + link + '</div></div>';
+        }).join('') || '<div class="muted">Nenhum link encontrado.</div>';
+        updateCount();
+    };
+    document.addEventListener('change', function(e){
+        var n = e.target && e.target.getAttribute && e.target.getAttribute('data-n');
+        if (!n) return;
+        done[n] = e.target.checked; save();
+        e.target.closest('.link-item').classList.toggle('ok', e.target.checked);
+        updateCount();
+    });
+    window.markAllLinks = function(v){ LINKS.forEach(function(l){ done[l.n] = v; }); save(); renderLinks(); };
+    window.openAllLinks = function(){
+        var ls = LINKS.filter(function(l){ return l.u; });
+        if (confirm('Abrir ' + ls.length + ' links em novas abas?')) ls.forEach(function(l){ window.open(l.u, '_blank', 'noopener'); });
+    };
+    renderLinks();
+})();
+</script>
+
+<script>
+(function(){
+    var MIN = 220, DEFAULT = 310, KEY = 'larguraMenuLateral';
+    var bar = document.getElementById('sideResizer'), side = document.querySelector('.sidebar');
+    function maxW(){ return Math.max(MIN + 40, Math.min(720, Math.round(window.innerWidth * 0.6))); }
+    function apply(w, persist){
+        w = Math.max(MIN, Math.min(maxW(), Math.round(w)));
+        document.body.style.setProperty('--side-w', w + 'px');
+        if (persist) { try { localStorage.setItem(KEY, String(w)); } catch(e) {} }
+        return w;
+    }
+    try { var saved = parseInt(localStorage.getItem(KEY), 10); if (saved) apply(saved, false); } catch(e) {}
+    var dragging = false;
+    bar.addEventListener('pointerdown', function(e){
+        dragging = true; bar.setPointerCapture(e.pointerId);
+        document.body.classList.add('resizing-side'); e.preventDefault();
+    });
+    bar.addEventListener('pointermove', function(e){
+        if (!dragging) return;
+        apply(e.clientX - side.getBoundingClientRect().left, false);
+    });
+    function stop(e){
+        if (!dragging) return; dragging = false;
+        try { bar.releasePointerCapture(e.pointerId); } catch(x) {}
+        document.body.classList.remove('resizing-side');
+        apply(side.getBoundingClientRect().width, true);
+    }
+    bar.addEventListener('pointerup', stop);
+    bar.addEventListener('pointercancel', stop);
+    bar.addEventListener('dblclick', function(){
+        apply(DEFAULT, false);
+        try { localStorage.removeItem(KEY); } catch(e) {}
+    });
+    bar.addEventListener('keydown', function(e){
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        apply(side.getBoundingClientRect().width + (e.key === 'ArrowRight' ? 20 : -20), true);
+    });
+    window.addEventListener('beforeunload', function(e){
+        try { var tem = false; pendingRows.forEach(function(l){ if (l.length) tem = true; }); if (tem) { e.preventDefault(); e.returnValue = ''; } } catch(x) {}
+    });
+    window.addEventListener('resize', function(){
+        var w = side.getBoundingClientRect().width;
+        if (w > maxW()) apply(maxW(), false);
+    });
+})();
+</script>
+</body>
+</html>
