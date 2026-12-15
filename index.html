@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel Supabase</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6f9;--surface:#fff;--ink:#16202e;--muted:#64748b;--line:#dbe1ea;--blue:#1769e0;--blue-soft:#e8f0fd;--danger:#c62828;--ok:#1b7f3b}
+[data-theme=dark]{color-scheme:dark;--bg:#0f1520;--surface:#18212f;--ink:#e6ebf2;--muted:#93a1b5;--line:#2a3547;--blue:#4c8dff;--blue-soft:#1b2a45;--danger:#ff7b7b;--ok:#5fd28a}
+/* cor de destaque por grupo: cinza (FJS) e verde (Project Dev) */
+:root[data-grupo=fjs]{--blue:#e8710a;--blue-soft:#fdeee0}
+:root[data-grupo=dev]{--blue:#1b2a5c;--blue-soft:#e6e9f4}
+:root[data-theme=dark][data-grupo=fjs]{--blue:#ff9a3d;--blue-soft:#3a2a1a}
+:root[data-theme=dark][data-grupo=dev]{--blue:#7d93e0;--blue-soft:#1a2240}
+.g-fjs{--gc:#e8710a}
+.g-dev{--gc:#1b2a5c}
+[data-theme=dark] .g-fjs{--gc:#d9650a}
+[data-theme=dark] .g-dev{--gc:#1f3a7a}
+.grp{display:flex;align-items:center;gap:2px;padding:0 10px;margin-right:6px;background:var(--gc);color:#fff;border-radius:6px 6px 0 0;align-self:stretch}
+.gl{display:flex;flex-direction:column;line-height:1.15;margin-right:8px}
+.gl b{font-size:12px;font-weight:700;padding:2px 9px;border-radius:10px;background:#fff;color:var(--gc);align-self:flex-start}
+.gl small{font-size:11px;color:#fff;opacity:.9;margin-top:2px}
+.grp .tab{color:#fff}
+.grp .tab:hover{color:#fff;background:rgba(255,255,255,.18)}
+.grp .tab.active{color:var(--gc);border-bottom-color:#fff;background:#fff}
+.gtag{font-size:12px;font-weight:700;padding:2px 10px;border-radius:10px;background:var(--blue);color:#fff;vertical-align:middle;margin-left:8px}
+[data-theme=dark] .gtag{color:#0f1520}
+.top{border-bottom:3px solid var(--blue)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;min-height:100vh}
+.top{display:flex;align-items:center;gap:4px;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.tab{border:0;background:none;color:var(--muted);font:600 15px inherit;font-family:inherit;padding:16px 22px;cursor:pointer;border-bottom:3px solid transparent}
+.tab:hover{color:var(--ink)}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue);background:var(--blue-soft)}
+.tools{margin-left:auto;display:flex;gap:8px}
+.ibtn{border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;padding:7px 10px;cursor:pointer;font:inherit;display:flex;gap:6px;align-items:center}
+.ibtn:hover{border-color:var(--blue);color:var(--blue)}
+main{padding:20px;max-width:1700px;margin:0 auto}
+.panel{display:none}.panel.active{display:block}
+h2{margin:0 0 14px;font-size:20px;color:var(--blue)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.conn{display:grid;grid-template-columns:2fr 3fr 1fr;gap:12px}
+@media(max-width:800px){.conn{grid-template-columns:1fr}}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+textarea{resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.btn{padding:9px 16px;border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:6px;font:600 14px inherit;font-family:inherit;cursor:pointer}
+.btn.ghost{background:none;color:var(--blue)}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-top:14px}
+.row .grow{flex:1;min-width:240px}
+.status{margin-top:10px;color:var(--muted)}.status.err{color:var(--danger)}.status.ok{color:var(--ok)}
+.cards{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:8px;padding:12px 16px;min-width:190px}
+.card small{display:block;color:var(--muted)}.card b{font-size:22px}
+.bar{display:flex;gap:12px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.bar .status{margin:0}
+.bar .kc{margin-left:auto;display:flex;gap:8px;align-items:center}.bar .kc label{margin:0}.bar .kc select{width:auto}
+.tablewrap{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:60vh}
+table{border-collapse:collapse;table-layout:fixed}
+th,td{padding:7px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--surface)}
+th{position:sticky;top:0;background:var(--blue-soft);z-index:2;font-weight:600}
+th .h{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.rz{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;touch-action:none}
+.rz:hover,.rz.on{background:var(--blue);opacity:.5}
+body.rzing{cursor:col-resize;user-select:none}
+.sortb{cursor:pointer;user-select:none;overflow:hidden;text-overflow:ellipsis}.sortb:hover{color:var(--blue)}
+.fbtn{border:0;background:none;cursor:pointer;color:var(--muted);padding:2px;display:flex}
+.fbtn.on{color:var(--blue)}
+tr.sel td{background:var(--blue-soft)}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{position:sticky;left:0;z-index:1;box-shadow:1px 0 0 var(--line)}
+th:first-child{z-index:4}
+th.act,td.act{position:sticky;right:0;z-index:1;text-align:center;box-shadow:-1px 0 0 var(--line)}
+th.act{z-index:3}
+td.act button{border:0;background:none;cursor:pointer;padding:4px;color:var(--muted);vertical-align:middle}
+td.act button[data-e]:hover{color:var(--blue)}td.act button[data-d]:hover{color:var(--danger)}
+.pop{position:fixed;z-index:50;width:260px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.pop{overscroll-behavior:contain}
+.pop .list{max-height:220px;overflow-y:scroll;overscroll-behavior:contain;margin:8px 0;border:1px solid var(--line);border-radius:6px;padding:4px}
+.pop .list label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:13px;margin:0;padding:3px 4px;cursor:pointer}
+.pop .list label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop .top2{display:flex;gap:6px;margin-top:8px}.pop .top2 button{flex:1;padding:6px;font-size:12px}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+dialog.dlg{border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:20px;width:min(680px,94vw)}
+dialog.dlg::backdrop{background:rgba(0,0,0,.55)}
+dialog.dlg h3{margin:0}
+.dbody{max-height:62vh;overflow:auto;margin:12px 0;padding:2px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.derr{color:var(--danger);min-height:1.3em;margin-bottom:6px}
+.dact{display:flex;justify-content:flex-end;gap:8px}
+.chg{margin:6px 0;padding-left:18px}.chg code{color:var(--muted)}
+details pre{background:var(--bg);padding:10px;border-radius:6px;overflow:auto;user-select:all;font-size:12px}
+details summary{cursor:pointer;color:var(--blue)}
+</style>
+</head>
+<body>
+<header class="top">
+  <nav id="tabs" style="display:flex;gap:4px"></nav>
+  <div class="tools">
+    <button class="ibtn" id="btnPwd" title="Senha de segurança">Senha</button>
+    <button class="ibtn" id="btnTheme" title="Alternar tema claro/escuro"></button>
+  </div>
+</header>
+<main id="main"></main>
+
+<script>
+/* ===== CONFIGURAÇÃO (edite aqui) ===== */
+const LIMITE_PADRAO = 30000;   // limite de linhas por tabela
+const SENHA_HASH = '';         // opcional: cole aqui o código mostrado ao criar a senha, para fixá-la no arquivo
+/* Grupos do menu (um por conta de e-mail do Supabase). A cor de cada grupo está no CSS (g-fjs = cinza, g-dev = verde). */
+const GRUPOS = {
+  fjs: { label: 'FJS', email: 'fjssilva2023@gmail.com' },
+  dev: { label: 'Project Dev', email: '' }   // <- coloque aqui o e-mail da conta Project Dev
+};
+const ABAS = {
+  manutencao: {
+    grupo: 'fjs',
+    label: 'Manutenção', panel: 'Painel Manutenção',
+    url: 'https://vsubudeifwpdzxwoayij.supabase.co',
+    key: 'sb_publishable_vrBHcx43pZg3MWhYv8Wl-w_hd09KwTP', schema: 'public',
+    match: name => true
+  },
+  faed: {
+    grupo: 'fjs',
+    label: 'FAED', panel: 'Painel Cartão FAED',
+    url: 'https://sdspabeqnvqkejlrkrcm.supabase.co',
+    key: 'sb_publishable_tw02D8g0mzHl9578IU4B9w_w82G9c3b', schema: 'public',
+    match: name => !/pnae/i.test(name)   // tudo que NÃO tem "pnae" no nome
+  },
+  pnae: {
+    grupo: 'fjs',
+    label: 'PNAE', panel: 'Painel Cartão PNAE',
+    url: 'https://sdspabeqnvqkejlrkrcm.supabase.co',
+    key: 'sb_publishable_tw02D8g0mzHl9578IU4B9w_w82G9c3b', schema: 'public',
+    match: name => /pnae/i.test(name)    // só tabelas com "pnae" no nome
+  },
+  /* ---- Grupo Project Dev (mesma estrutura do FJS). Se cada aba usar um projeto diferente, troque url/key de cada uma aqui ou direto na tela. ---- */
+  dev_manutencao: {
+    grupo: 'dev',
+    label: 'Manutenção', panel: 'Painel Manutenção',
+    url: 'https://pkdnrplshgtqvedhzker.supabase.co',
+    key: 'sb_publishable_w_ToT8PVnXNd5ZYLeYK3mQ_Gi8VGBtK', schema: 'public',
+    match: name => true
+  },
+  dev_faed: {
+    grupo: 'dev',
+    label: 'FAED', panel: 'Painel Cartão FAED',
+    url: 'https://pkdnrplshgtqvedhzker.supabase.co',
+    key: 'sb_publishable_w_ToT8PVnXNd5ZYLeYK3mQ_Gi8VGBtK', schema: 'public',
+    match: name => !/pnae/i.test(name)   // tudo que NÃO tem "pnae" no nome
+  },
+  dev_pnae: {
+    grupo: 'dev',
+    label: 'PNAE', panel: 'Painel Cartão PNAE',
+    url: 'https://pkdnrplshgtqvedhzker.supabase.co',
+    key: 'sb_publishable_w_ToT8PVnXNd5ZYLeYK3mQ_Gi8VGBtK', schema: 'public',
+    match: name => /pnae/i.test(name)    // só tabelas com "pnae" no nome
+  }
+};
+/* ===================================== */
+
+const PAGE = 1000, CHUNK = 300;
+const $ = (s, r=document) => r.querySelector(s);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtV = v => v === null || v === undefined ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+const isVal = c => /valor/i.test(c);
+function toNum(v){
+  if (typeof v === 'number') return v;
+  if (v === null || v === undefined) return NaN;
+  let t = String(v).trim().replace(/^R\$\s*/, '');
+  if (t === '' || !/^-?[\d.,\s]+$/.test(t)) return NaN;
+  t = t.replace(/\s/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  return parseFloat(t);
+}
+const fmtCell = (c, v) => { if (isVal(c)) { const n = toNum(v); if (!isNaN(n)) return nf.format(n); } return fmtV(v); };
+const coll = new Intl.Collator('pt-BR', {numeric:true});
+const nf = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const ls = { get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} } };
+const state = {};
+function loadW(id, t){ try { return JSON.parse(ls.get(`w_${id}_${t}`) || '{}'); } catch(e){ return {}; } }
+const IC = {
+  funnel:'<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>',
+  pen:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>',
+  trash:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>',
+  sun:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  moon:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>'
+};
+
+/* ===== Tema ===== */
+function setTheme(t){
+  document.documentElement.dataset.theme = t; ls.set('painel_tema', t);
+  $('#btnTheme').innerHTML = (t === 'dark' ? IC.sun + 'Claro' : IC.moon + 'Escuro');
+}
+setTheme(ls.get('painel_tema') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('#btnTheme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+/* ===== Caixas de diálogo ===== */
+function openDialog({title, html, ok='Confirmar', danger=false, noCancel=false, validate}){
+  return new Promise(res => {
+    const d = document.createElement('dialog'); d.className = 'dlg';
+    d.innerHTML = `<h3>${title}</h3><div class="dbody">${html}</div><div class="derr"></div><div class="dact">${noCancel?'':'<button class="btn ghost" data-x="c">Cancelar</button>'}<button class="btn ${danger?'danger':''}" data-x="o">${ok}</button></div>`;
+    document.body.appendChild(d); d.showModal();
+    const close = v => { d.close(); d.remove(); res(v); };
+    d.addEventListener('cancel', e => { e.preventDefault(); if (!noCancel) close(null); });
+    d.addEventListener('click', async e => {
+      const x = e.target.dataset && e.target.dataset.x;
+      if (x === 'c') close(null);
+      if (x === 'o') {
+        const err = validate ? await validate(d) : null;
+        if (err) { $('.derr', d).textContent = err; return; }
+        close(d);
+      }
+    });
+    d.addEventListener('focusout', e => {
+      const el = e.target;
+      if (el.dataset && el.dataset.money !== undefined) { const n = toNum(el.value); if (!isNaN(n)) el.value = nf.format(n); }
+    });
+    d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('[data-x=o]', d).click(); } });
+    const f = d.querySelector('input,textarea,select'); if (f) f.focus();
+  });
+}
+
+/* ===== Senha de segurança ===== */
+async function hash(t){
+  const salt = 'painel1:';
+  if (window.crypto && crypto.subtle) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + t));
+    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
+  }
+  let h = 5381; for (const ch of salt + t) h = ((h << 5) + h + ch.charCodeAt(0)) | 0; return 'f' + h;
+}
+const getHash = () => ls.get('painel_senha') || SENHA_HASH;
+
+async function setupPassword(){
+  const d = await openDialog({
+    title: 'Cadastrar senha de segurança',
+    html: '<p>Esta senha será pedida antes de adicionar, editar ou excluir dados.</p><label>Nova senha (mínimo 4 caracteres)</label><input type="password" class="p1" autocomplete="new-password"><label style="margin-top:10px">Repita a senha</label><input type="password" class="p2" autocomplete="new-password">',
+    ok: 'Salvar senha',
+    validate: d => { const a = $('.p1',d).value, b = $('.p2',d).value; if (a.length < 4) return 'Use pelo menos 4 caracteres.'; if (a !== b) return 'As senhas não são iguais.'; return null; }
+  });
+  if (!d) return false;
+  const h = await hash($('.p1', d).value);
+  ls.set('painel_senha', h);
+  await openDialog({
+    title: 'Senha cadastrada', ok: 'Entendi', noCancel: true,
+    html: `<p>A senha ficou gravada neste navegador. Para fixá-la dentro do próprio arquivo, cole o código abaixo em <b>SENHA_HASH</b> no início do script:</p><pre style="user-select:all;white-space:pre-wrap;word-break:break-all">${h}</pre>`
+  });
+  return true;
+}
+
+async function askPassword(msg){
+  if (!getHash() && !(await setupPassword())) return false;
+  const d = await openDialog({
+    title: 'Senha de segurança', ok: 'Continuar',
+    html: `<p>${msg}</p><input type="password" class="pw" placeholder="Senha" autocomplete="current-password">`,
+    validate: async d => (await hash($('.pw', d).value)) === getHash() ? null : 'Senha incorreta.'
+  });
+  return !!d;
+}
+
+$('#btnPwd').onclick = async () => {
+  if (!getHash()) { await setupPassword(); return; }
+  if (await askPassword('Informe a senha atual para alterá-la.')) await setupPassword();
+};
+
+/* ===== Conexão / API ===== */
+function loadConn(id){
+  let st = {}; try { st = JSON.parse(ls.get('conn2_' + id) || '{}'); } catch(e){}
+  const o = {}; ['url','key','schema'].forEach(k => o[k] = st[k] || ABAS[id][k] || ''); return o;
+}
+function conn(id){
+  const c = {}; document.querySelectorAll('#p-' + id + ' .conn [data-k]').forEach(i => c[i.dataset.k] = i.value.trim()); return c;
+}
+const hdr = c => ({apikey:c.key, Authorization:'Bearer ' + c.key, 'Accept-Profile':c.schema || 'public', 'Content-Profile':c.schema || 'public'});
+const base = c => c.url.replace(/\/+$/,'') + '/rest/v1/';
+async function api(c, path, {method='GET', body, prefer} = {}){
+  const h = hdr(c);
+  if (body !== undefined) h['Content-Type'] = 'application/json';
+  if (prefer) h.Prefer = prefer;
+  const res = await fetch(base(c) + path, {method, headers:h, body: body !== undefined ? JSON.stringify(body) : undefined});
+  const txt = await res.text(); let data = null;
+  if (txt) { try { data = JSON.parse(txt); } catch(e){ data = txt; } }
+  if (!res.ok) throw new Error((data && data.message) || ('HTTP ' + res.status));
+  return {res, data};
+}
+function setStatus(id, m, cls){ const s = $('#p-' + id + ' [data-a=status]'); s.textContent = m; s.className = 'status ' + (cls || ''); }
+
+/* ===== Montagem da página ===== */
+const HELP_SQL = `create or replace function public.listar_tabelas()
+returns setof text
+language sql
+security definer
+set search_path = public
+as $$
+  select table_name::text from information_schema.tables
+  where table_schema = 'public' and table_type in ('BASE TABLE','VIEW')
+  order by 1;
+$$;
+grant execute on function public.listar_tabelas() to anon, authenticated;`;
+const POLICY_SQL = `-- Troque nome_da_tabela. Libera leitura e gravação para quem tem a chave publishable.
+alter table public.nome_da_tabela enable row level security;
+create policy painel_select on public.nome_da_tabela for select to anon using (true);
+create policy painel_insert on public.nome_da_tabela for insert to anon with check (true);
+create policy painel_update on public.nome_da_tabela for update to anon using (true) with check (true);
+create policy painel_delete on public.nome_da_tabela for delete to anon using (true);`;
+
+function build(){
+  const ids = Object.keys(ABAS);
+  $('#tabs').innerHTML = Object.keys(GRUPOS).map(g => {
+    const gi = GRUPOS[g], tabs = ids.filter(id => ABAS[id].grupo === g);
+    if (!tabs.length) return '';
+    return `<div class="grp g-${g}"><div class="gl"><b>${esc(gi.label)}</b>${gi.email ? `<small>${esc(gi.email)}</small>` : ''}</div>${tabs.map(id => `<button class="tab" data-id="${id}">${esc(ABAS[id].label)}</button>`).join('')}</div>`;
+  }).join('');
+  $('#main').innerHTML = ids.map(id => {
+    const c = loadConn(id);
+    return `<section class="panel" id="p-${id}">
+      <h2>${esc(ABAS[id].panel)}<span class="gtag">${esc(GRUPOS[ABAS[id].grupo].label)}</span></h2>
+      <div class="box">
+        <div class="conn">
+          <div><label>URL do projeto</label><input type="text" data-k="url" value="${esc(c.url)}" autocomplete="off"></div>
+          <div><label>Chave (publishable ou service_role)</label><input type="password" data-k="key" value="${esc(c.key)}" autocomplete="off"></div>
+          <div><label>Schema</label><input type="text" data-k="schema" value="${esc(c.schema)}" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <button class="btn" data-a="connect">Aplicar e listar tabelas</button>
+          <div class="grow"><label>Lista de validação (tabelas encontradas)</label>
+            <select data-a="tables"><option value="">Conectando...</option></select>
+            <input type="text" data-a="manual" placeholder="Digite o nome da tabela e tecle Enter" autocomplete="off" style="display:none;margin-top:6px"></div>
+          <div><label>Limite de linhas</label><input type="number" data-a="limit" value="${LIMITE_PADRAO}" min="1" max="100000" style="width:120px"></div>
+          <button class="btn" data-a="load">Recarregar tabela</button>
+        </div>
+        <div class="status" data-a="status"></div>
+        <details data-a="help" style="display:none;margin-top:10px"><summary>Como listar as tabelas automaticamente</summary>
+          <p class="status">Rode este SQL uma vez no SQL Editor do Supabase e clique em Aplicar e listar tabelas.</p><pre>${esc(HELP_SQL)}</pre></details>
+        <details style="margin-top:10px"><summary>Permissões para adicionar, editar e excluir</summary>
+          <p class="status">Com a chave publishable, o Supabase só grava se existir policy (RLS) para cada operação. Exemplo por tabela:</p><pre>${esc(POLICY_SQL)}</pre></details>
+      </div>
+      <div class="cards" data-a="cards"></div>
+      <div class="bar" data-a="bar" style="display:none">
+        <button class="btn" data-a="add">+ Adicionar registro</button>
+        <span class="status" data-a="shown"></span>
+        <div class="kc"><label>Coluna chave (editar/excluir)</label><select data-a="keycol"></select></div>
+      </div>
+      <div class="tablewrap" data-a="wrap"><div class="empty">Selecione uma tabela na lista de validação.</div></div>
+    </section>`;
+  }).join('');
+  ids.forEach(id => {
+    state[id] = {cols:[], rows:[], view:[], shown:0, filters:{}, sel:new Set(), total:0, table:'', keyCol:'*', widths:{}, sort:null};
+    wire(id);
+  });
+  show(ids[0]);
+}
+
+function show(id){
+  document.documentElement.dataset.grupo = ABAS[id].grupo;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.id === id));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'p-' + id));
+  closePop();
+}
+
+/* ===== Listagem e carga ===== */
+async function listTables(id){
+  const p = $('#p-' + id), sel = $('[data-a=tables]', p), man = $('[data-a=manual]', p), help = $('[data-a=help]', p);
+  const b = $('[data-a=connect]', p); b.disabled = true; setStatus(id, 'Conectando...');
+  try {
+    const c = conn(id);
+    if (!c.url || !c.key) throw new Error('Preencha a URL e a chave.');
+    let names = null;
+    try { const {data} = await api(c, 'rpc/listar_tabelas', {method:'POST', body:{}}); names = data.map(x => typeof x === 'string' ? x : Object.values(x)[0]); } catch(e){}
+    if (!names) { try { const {data} = await api(c, ''); names = Object.keys(data.paths || {}).filter(k => k !== '/' && !k.startsWith('/rpc/')).map(k => k.slice(1)).sort(); } catch(e){} }
+    if (names) names = names.filter(ABAS[id].match);
+    if (!names || !names.length) {
+      sel.style.display = 'none'; man.style.display = ''; help.style.display = names ? 'none' : '';
+      setStatus(id, names ? 'Nenhuma tabela encontrada para esta aba.' : 'Não consegui listar as tabelas com esta chave. Digite o nome da tabela ou crie a função de listagem (abaixo).', 'err');
+    } else {
+      sel.style.display = ''; man.style.display = 'none'; help.style.display = 'none';
+      sel.innerHTML = '<option value="">Selecione uma tabela (' + names.length + ')</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      setStatus(id, names.length + ' tabelas encontradas. Selecione uma para carregar.');
+    }
+  } catch(err){ sel.style.display = 'none'; man.style.display = ''; setStatus(id, 'Falha na conexão: ' + err.message, 'err'); }
+  b.disabled = false;
+}
+
+async function loadTable(id){
+  const p = $('#p-' + id), sel = $('[data-a=tables]', p), man = $('[data-a=manual]', p);
+  const t = (man.style.display === 'none' ? sel.value : man.value).trim();
+  if (!t) return;
+  const b = $('[data-a=load]', p); b.disabled = true;
+  try {
+    const c = conn(id), s = state[id], tp = encodeURIComponent(t);
+    const lim = Math.min(Math.max(+$('[data-a=limit]', p).value || LIMITE_PADRAO, 1), 100000);
+    setStatus(id, 'Carregando ' + t + '...');
+    const probe = await api(c, tp + '?select=*&limit=1', {prefer:'count=exact'});
+    let total = parseInt((probe.res.headers.get('content-range') || '').split('/')[1], 10);
+    const cols = probe.data.length ? Object.keys(probe.data[0]) : [];
+    if (isNaN(total)) total = probe.data.length;
+    let rows = [];
+    if (cols.length) {
+      const oc = cols.includes('id') ? 'id' : cols[0];
+      const ord = /^[A-Za-z_][A-Za-z0-9_]*$/.test(oc) ? '&order=' + oc + '.asc' : '';
+      const want = Math.min(lim, total);
+      while (rows.length < want) {
+        const n = Math.min(PAGE, want - rows.length);
+        const {data} = await api(c, `${tp}?select=*${ord}&limit=${n}&offset=${rows.length}`);
+        if (!data.length) break;
+        rows = rows.concat(data);
+        setStatus(id, `Carregando ${t}: ${rows.length} de ${want}...`);
+      }
+    }
+    const kcSaved = ls.get(`kc_${id}_${t}`);
+    Object.assign(s, {cols, rows, filters:{}, sel:new Set(), total, table:t, sort:null, widths:loadW(id, t), keyCol: kcSaved && (kcSaved === '*' || cols.includes(kcSaved)) ? kcSaved : (cols.includes('id') ? 'id' : '*')});
+    $('[data-a=keycol]', p).innerHTML = '<option value="*">Linha inteira (todas as colunas)</option>' + cols.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+    $('[data-a=keycol]', p).value = s.keyCol;
+    $('[data-a=bar]', p).style.display = '';
+    render(id, false);
+    setStatus(id, `${t}: ${rows.length} de ${total} linhas carregadas.` + (rows.length ? '' : ' Se esperava dados, falta uma policy de SELECT (RLS) para o papel anon.'));
+  } catch(err){ setStatus(id, 'Erro ao carregar: ' + err.message, 'err'); }
+  b.disabled = false;
+}
+
+function wire(id){
+  const p = $('#p-' + id), wrap = $('[data-a=wrap]', p);
+  p.querySelectorAll('.conn [data-k]').forEach(i => i.addEventListener('input', () => ls.set('conn2_' + id, JSON.stringify(conn(id)))));
+  $('[data-a=connect]', p).onclick = () => listTables(id);
+  $('[data-a=load]', p).onclick = () => loadTable(id);
+  $('[data-a=tables]', p).onchange = () => loadTable(id);
+  $('[data-a=manual]', p).onkeydown = e => { if (e.key === 'Enter') loadTable(id); };
+  $('[data-a=add]', p).onclick = () => actAdd(id);
+  $('[data-a=keycol]', p).onchange = e => { const s = state[id]; s.keyCol = e.target.value; ls.set(`kc_${id}_${s.table}`, s.keyCol); };
+
+  wrap.addEventListener('scroll', () => {
+    const s = state[id];
+    if (s.shown < s.view.length && wrap.scrollTop + wrap.clientHeight > wrap.scrollHeight - 600) appendRows(id);
+  });
+  wrap.addEventListener('change', e => {
+    const s = state[id], t = e.target;
+    if (t.matches('[data-all]')) {
+      s.view.forEach(i => t.checked ? s.sel.add(s.rows[i]) : s.sel.delete(s.rows[i]));
+      wrap.querySelectorAll('[data-r]').forEach(cb => { cb.checked = t.checked; cb.closest('tr').classList.toggle('sel', t.checked); });
+      updateCards(id);
+    } else if (t.matches('[data-r]')) {
+      const r = s.rows[+t.dataset.r];
+      t.checked ? s.sel.add(r) : s.sel.delete(r);
+      t.closest('tr').classList.toggle('sel', t.checked);
+      const all = $('[data-all]', wrap); if (all) all.checked = s.view.length > 0 && s.view.every(i => s.sel.has(s.rows[i]));
+      updateCards(id);
+    }
+  });
+  wrap.addEventListener('click', e => {
+    const f = e.target.closest('[data-f]'), ed = e.target.closest('[data-e]'), de = e.target.closest('[data-d]');
+    const so = e.target.closest('[data-s]');
+    if (so) {
+      const s = state[id], col = so.dataset.s, left = wrap.scrollLeft;
+      s.sort = !s.sort || s.sort.col !== col ? {col, dir:'asc'} : (s.sort.dir === 'asc' ? {col, dir:'desc'} : null);
+      render(id, false); wrap.scrollLeft = left; return;
+    }
+    if (f) { e.stopPropagation(); openPop(id, f.dataset.f, f); }
+    if (ed) actEdit(id, state[id].rows[+ed.dataset.e]);
+    if (de) actDelete(id, state[id].rows[+de.dataset.d]);
+  });
+  wrap.addEventListener('pointerdown', e => {
+    const h = e.target.closest('[data-rz]'); if (!h) return;
+    e.preventDefault(); e.stopPropagation();
+    const s = state[id], col = h.dataset.rz, table = $('table', wrap);
+    const colEl = [...wrap.querySelectorAll('col[data-col]')].find(x => x.dataset.col === col);
+    const startX = e.clientX, startW = colEl.getBoundingClientRect().width, startT = parseFloat(table.style.width);
+    h.setPointerCapture(e.pointerId); h.classList.add('on'); document.body.classList.add('rzing');
+    const mv = ev => {
+      const w = Math.max(60, Math.round(startW + ev.clientX - startX));
+      colEl.style.width = w + 'px'; table.style.width = (startT + w - startW) + 'px'; s.widths[col] = w;
+    };
+    const up = () => {
+      h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+      h.classList.remove('on'); document.body.classList.remove('rzing');
+      ls.set(`w_${id}_${s.table}`, JSON.stringify(s.widths));
+    };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+  wrap.addEventListener('dblclick', e => {
+    const h = e.target.closest('[data-rz]'); if (!h) return;
+    const s = state[id]; delete s.widths[h.dataset.rz];
+    ls.set(`w_${id}_${s.table}`, JSON.stringify(s.widths)); render(id);
+  });
+  const c0 = conn(id);
+  if (c0.url && c0.key) listTables(id); else $('[data-a=tables]', p).innerHTML = '<option value="">Preencha a URL e a chave</option>';
+}
+
+/* ===== Renderização ===== */
+function filtered(id){
+  const s = state[id], act = Object.entries(s.filters), out = [];
+  for (let i = 0; i < s.rows.length; i++) { const r = s.rows[i]; if (act.every(([c, set]) => set.has(fmtV(r[c])))) out.push(i); }
+  if (s.sort) {
+    const c = s.sort.col, k = s.sort.dir === 'asc' ? 1 : -1, num = colType(s, c) === 'number' || isVal(c);
+    out.sort((a, b) => {
+      let x = s.rows[a][c], y = s.rows[b][c];
+      if (num) { x = toNum(x); y = toNum(y); }
+      const nx = x === null || x === undefined || x === '' || (num && isNaN(x)), ny = y === null || y === undefined || y === '' || (num && isNaN(y));
+      if (nx || ny) return nx && ny ? 0 : (nx ? 1 : -1);   // vazios sempre no fim
+      return k * (num ? (x - y) : coll.compare(fmtV(x), fmtV(y)));
+    });
+  }
+  return out;
+}
+function updateCards(id){
+  const s = state[id], p = $('#p-' + id);
+  const vr = s.view.map(i => s.rows[i]);
+  const bs = s.sel.size ? vr.filter(r => s.sel.has(r)) : vr;
+  const label = s.sel.size ? 'selecionados' : 'filtrados';
+  let h = `<div class="card"><small>Quantidade (${label})</small><b>${bs.length}</b><small>de ${s.rows.length} carregadas / ${s.total} na tabela</small></div>`;
+  s.cols.filter(c => /valor/i.test(c)).forEach(c => {
+    const sum = bs.reduce((a, r) => { const n = toNum(r[c]); return a + (isNaN(n) ? 0 : n); }, 0);
+    h += `<div class="card"><small>Soma de ${esc(c)}</small><b>${nf.format(sum)}</b></div>`;
+  });
+  $('[data-a=cards]', p).innerHTML = h;
+  $('[data-a=shown]', p).textContent = `Exibindo ${s.shown} de ${s.view.length}` + (s.shown < s.view.length ? ' (role a tabela para carregar mais)' : '');
+}
+function rowHTML(s, i){
+  const r = s.rows[i], on = s.sel.has(r);
+  let h = `<tr class="${on ? 'sel' : ''}"><td><input type="checkbox" data-r="${i}" ${on ? 'checked' : ''}></td>`;
+  s.cols.forEach(c => { const v = fmtCell(c, r[c]); h += `<td class="${isVal(c) ? 'num' : ''}" title="${esc(v)}">${esc(v)}</td>`; });
+  return h + `<td class="act"><button data-e="${i}" title="Editar" aria-label="Editar">${IC.pen}</button><button data-d="${i}" title="Excluir" aria-label="Excluir">${IC.trash}</button></td></tr>`;
+}
+function appendRows(id){
+  const s = state[id], tb = $('#p-' + id + ' tbody'); if (!tb) return;
+  const end = Math.min(s.shown + CHUNK, s.view.length); let h = '';
+  for (let k = s.shown; k < end; k++) h += rowHTML(s, s.view[k]);
+  tb.insertAdjacentHTML('beforeend', h); s.shown = end; updateCards(id);
+}
+function render(id, keep = true){
+  const s = state[id], p = $('#p-' + id), wrap = $('[data-a=wrap]', p);
+  const prevShown = s.shown, prevTop = wrap.scrollTop;
+  s.view = filtered(id); s.shown = 0;
+  if (!s.cols.length) { wrap.innerHTML = '<div class="empty">Tabela sem registros. Use "Adicionar registro" para criar o primeiro.</div>'; updateCards(id); return; }
+  const allSel = s.view.length > 0 && s.view.every(i => s.sel.has(s.rows[i]));
+  const W = c => s.widths[c] || 160;
+  const tw = 40 + s.cols.reduce((a, c) => a + W(c), 0) + 90;
+  let h = `<table style="width:${tw}px"><colgroup><col style="width:40px">${s.cols.map(c => `<col data-col="${esc(c)}" style="width:${W(c)}px">`).join('')}<col style="width:90px"></colgroup><thead><tr><th><input type="checkbox" data-all ${allSel ? 'checked' : ''} aria-label="Marcar todas as linhas"></th>`;
+  s.cols.forEach(c => h += `<th><div class="h"><span class="sortb" data-s="${esc(c)}" title="Clique para classificar">${esc(c)}${s.sort && s.sort.col === c ? (s.sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</span><button class="fbtn ${s.filters[c] ? 'on' : ''}" data-f="${esc(c)}" aria-label="Filtrar ${esc(c)}">${IC.funnel}</button></div><span class="rz" data-rz="${esc(c)}" title="Arraste para redimensionar (duplo clique restaura)"></span></th>`);
+  h += '<th class="act">Ações</th></tr></thead><tbody></tbody></table>' + (s.view.length ? '' : '<div class="empty">Nenhuma linha para os filtros atuais.</div>');
+  wrap.innerHTML = h;
+  appendRows(id);
+  if (keep) { while (s.shown < prevShown && s.shown < s.view.length) appendRows(id); wrap.scrollTop = prevTop; }
+}
+
+/* ===== Filtro dinâmico (funil) ===== */
+let pop = null;
+function closePop(){ if (pop) { pop.remove(); pop = null; } }
+document.addEventListener('click', e => { if (pop && !pop.contains(e.target)) closePop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+window.addEventListener('resize', closePop);
+document.addEventListener('scroll', e => { if (pop && !pop.contains(e.target)) closePop(); }, true);
+
+function openPop(id, col, anchor){
+  closePop();
+  const s = state[id];
+  const others = Object.entries(s.filters).filter(([c]) => c !== col);
+  const pool = s.rows.filter(r => others.every(([c, set]) => set.has(fmtV(r[c]))));
+  const vals = [...new Set(pool.map(r => fmtV(r[col])))].sort((a, b) => isVal(col) && !isNaN(toNum(a)) && !isNaN(toNum(b)) ? toNum(a) - toNum(b) : a.localeCompare(b, 'pt-BR', {numeric:true}));
+  const lab = x => x === '' ? '(vazio)' : fmtCell(col, x);
+  const chosen = new Set(s.filters[col] || vals);
+  pop = document.createElement('div'); pop.className = 'pop';
+  pop.innerHTML = `<input type="text" placeholder="Pesquisar valores..." aria-label="Pesquisar">
+    <div class="top2"><button class="btn ghost" data-m="all">Marcar todos</button><button class="btn ghost" data-m="none">Desmarcar todos</button></div>
+    <div class="list"></div><button class="btn" data-m="ok" style="width:100%">Aplicar filtro</button>`;
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - 390)) + 'px';
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - 276)) + 'px';
+  const list = $('.list', pop), search = $('input', pop);
+  const visible = () => { const q = search.value.toLowerCase(); return vals.filter(v => v.toLowerCase().includes(q) || lab(v).toLowerCase().includes(q)); };
+  const draw = () => {
+    list.innerHTML = visible().slice(0, 500).map(x => `<label><input type="checkbox" data-v="${esc(x)}" ${chosen.has(x) ? 'checked' : ''}><span title="${esc(lab(x))}">${esc(lab(x))}</span></label>`).join('') || '<div class="empty" style="padding:12px">Sem resultados</div>';
+    list.querySelectorAll('input').forEach(cb => cb.onchange = () => cb.checked ? chosen.add(cb.dataset.v) : chosen.delete(cb.dataset.v));
+  };
+  search.oninput = draw; draw(); search.focus();
+  pop.onclick = e => {
+    const m = e.target.dataset.m; if (!m) return;
+    if (m === 'all') visible().forEach(v => chosen.add(v));
+    if (m === 'none') visible().forEach(v => chosen.delete(v));
+    if (m === 'ok') { if (chosen.size === vals.length) delete s.filters[col]; else s.filters[col] = new Set(chosen); closePop(); render(id, false); return; }
+    draw();
+  };
+}
+
+/* ===== Adicionar / editar / excluir ===== */
+function colType(s, col){
+  for (const r of s.rows) { const v = r[col]; if (v !== null && v !== undefined) return typeof v === 'object' ? 'json' : typeof v; }
+  return 'string';
+}
+const fmtForm = (v, c) => {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'object') return JSON.stringify(v);
+  if (c && isVal(c) && !isNaN(toNum(v))) return nf.format(toNum(v));
+  return String(v);
+};
+
+function formHTML(s, row){
+  if (!s.cols.length) return '<p class="status">Tabela vazia: informe o registro em JSON.</p><textarea data-json rows="8">{}</textarea>';
+  return '<div class="fgrid">' + s.cols.map(c => {
+    const t = colType(s, c), v = row ? row[c] : null, ev = esc(fmtForm(v, c));
+    let inp;
+    if (t === 'boolean') inp = `<select data-c="${esc(c)}"><option value="">(vazio)</option><option value="true" ${v === true ? 'selected' : ''}>true</option><option value="false" ${v === false ? 'selected' : ''}>false</option></select>`;
+    else if (t === 'json' || fmtForm(v, c).length > 80) inp = `<textarea data-c="${esc(c)}" rows="3">${ev}</textarea>`;
+    else inp = `<input type="text" data-c="${esc(c)}" value="${ev}" autocomplete="off" ${isVal(c) ? 'data-money inputmode="decimal"' : ''}>`;
+    return `<div><label>${esc(c)} <span style="opacity:.6">(${t === 'string' ? 'texto' : t})</span></label>${inp}</div>`;
+  }).join('') + '</div>';
+}
+function readForm(d, s, row){
+  const js = $('[data-json]', d);
+  if (js) { try { const o = JSON.parse(js.value); if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0; return o; } catch(e){ throw new Error('JSON inválido.'); } }
+  const out = {};
+  d.querySelectorAll('[data-c]').forEach(el => {
+    const c = el.dataset.c, raw = el.value, t = colType(s, c), orig = row ? row[c] : undefined;
+    if (row && raw === fmtForm(orig, c)) return;
+    if (raw.trim() === '') { if (!row) return; out[c] = typeof orig === 'string' ? '' : null; return; }
+    if (t === 'boolean') out[c] = raw === 'true';
+    else if (t === 'number' || isVal(c)) { const n = toNum(raw); if (isNaN(n)) throw new Error('Valor inválido em "' + c + '": esperado número (ex.: 1.234,56).'); out[c] = n; }
+    else if (t === 'json') { try { out[c] = JSON.parse(raw); } catch(e){ throw new Error('JSON inválido em "' + c + '".'); } }
+    else out[c] = raw;
+  });
+  return out;
+}
+function rowFilter(s, row){
+  const cols = s.keyCol === '*' ? s.cols : [s.keyCol], parts = [];
+  cols.forEach(c => {
+    const v = row[c]; if (v !== null && typeof v === 'object') return;
+    parts.push(encodeURIComponent(c) + (v === null ? '=is.null' : '=eq.' + encodeURIComponent(String(v))));
+  });
+  return parts.join('&');
+}
+async function ensureSingle(c, s, row){
+  const f = rowFilter(s, row); if (!f) throw new Error('Não há coluna para identificar a linha. Escolha a coluna chave.');
+  const {data} = await api(c, encodeURIComponent(s.table) + '?select=' + encodeURIComponent(s.cols[0]) + '&limit=2&' + f);
+  if (data.length === 0) throw new Error('A linha não foi encontrada (já foi alterada ou o RLS impede a leitura).');
+  if (data.length > 1) throw new Error('A coluna chave escolhida não é única: mais de uma linha seria afetada. Escolha outra coluna chave.');
+  return f;
+}
+
+async function actAdd(id){
+  const s = state[id];
+  if (!s.table) return;
+  if (!(await askPassword('Informe a senha de segurança para adicionar um registro.'))) return;
+  const d = await openDialog({title: 'Adicionar registro em ' + esc(s.table), html: formHTML(s, null) + '<p class="status">Campos vazios ficam com o valor padrão da tabela.</p>', ok: 'Adicionar', validate: d => { try { readForm(d, s, null); return null; } catch(e){ return e.message; } }});
+  if (!d) return;
+  const body = readForm(d, s, null);
+  if (!Object.keys(body).length) { setStatus(id, 'Nada para adicionar: todos os campos estavam vazios.', 'err'); return; }
+  const cf = await openDialog({title: 'Confirmar inclusão', ok: 'Sim, adicionar', html: '<p>Deseja realmente adicionar este registro?</p><ul class="chg">' + Object.entries(body).map(([k, v]) => `<li><b>${esc(k)}</b>: ${esc(fmtForm(v, k))}</li>`).join('') + '</ul>'});
+  if (!cf) return;
+  try {
+    const {data} = await api(conn(id), encodeURIComponent(s.table), {method:'POST', body, prefer:'return=representation'});
+    if (!Array.isArray(data) || !data.length) throw new Error('Nada foi inserido. Provável falta de policy de INSERT (RLS) para o papel anon.');
+    s.rows.unshift(data[0]); s.total++; if (!s.cols.length) s.cols = Object.keys(data[0]);
+    render(id, false); setStatus(id, 'Registro adicionado.', 'ok');
+  } catch(e){ setStatus(id, 'Erro ao adicionar: ' + e.message, 'err'); }
+}
+
+async function actEdit(id, row){
+  const s = state[id];
+  if (!row) return;
+  if (!(await askPassword('Informe a senha de segurança para editar este registro.'))) return;
+  const d = await openDialog({title: 'Editar registro', html: formHTML(s, row), ok: 'Salvar', validate: d => { try { readForm(d, s, row); return null; } catch(e){ return e.message; } }});
+  if (!d) return;
+  const ch = readForm(d, s, row);
+  if (!Object.keys(ch).length) { setStatus(id, 'Nenhuma alteração feita.'); return; }
+  const cf = await openDialog({title: 'Confirmar edição', ok: 'Sim, salvar', html: '<p>Deseja realmente salvar estas alterações?</p><ul class="chg">' + Object.entries(ch).map(([k, v]) => `<li><b>${esc(k)}</b>: <code>${esc(fmtForm(row[k], k) || '(vazio)')}</code> → ${esc(fmtForm(v, k) || '(vazio)')}</li>`).join('') + '</ul>'});
+  if (!cf) return;
+  try {
+    const c = conn(id), f = await ensureSingle(c, s, row);
+    const {data} = await api(c, encodeURIComponent(s.table) + '?' + f, {method:'PATCH', body:ch, prefer:'return=representation'});
+    if (!Array.isArray(data) || data.length !== 1) throw new Error('Nenhuma linha foi alterada. Provável falta de policy de UPDATE (RLS) para o papel anon.');
+    Object.assign(row, data[0]); render(id); setStatus(id, 'Registro atualizado.', 'ok');
+  } catch(e){ setStatus(id, 'Erro ao editar: ' + e.message, 'err'); }
+}
+
+async function actDelete(id, row){
+  const s = state[id];
+  if (!row) return;
+  const resumo = s.cols.slice(0, 6).map(c => `<li><b>${esc(c)}</b>: ${esc(fmtForm(row[c], c))}</li>`).join('');
+  if (!getHash() && !(await setupPassword())) return;
+  const d = await openDialog({
+    title: 'Excluir registro', ok: 'Sim, excluir', danger: true,
+    html: `<p><b>Deseja realmente excluir esta linha?</b> Esta ação não pode ser desfeita.</p><ul class="chg">${resumo}</ul><label>Senha de segurança</label><input type="password" class="pw" autocomplete="current-password">`,
+    validate: async d => (await hash($('.pw', d).value)) === getHash() ? null : 'Senha incorreta.'
+  });
+  if (!d) return;
+  try {
+    const c = conn(id), f = await ensureSingle(c, s, row);
+    const {data} = await api(c, encodeURIComponent(s.table) + '?' + f, {method:'DELETE', prefer:'return=representation'});
+    if (!Array.isArray(data) || data.length !== 1) throw new Error('Nenhuma linha foi excluída. Provável falta de policy de DELETE (RLS) para o papel anon.');
+    s.rows.splice(s.rows.indexOf(row), 1); s.sel.delete(row); s.total--;
+    render(id); setStatus(id, 'Registro excluído.', 'ok');
+  } catch(e){ setStatus(id, 'Erro ao excluir: ' + e.message, 'err'); }
+}
+
+document.addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) show(t.dataset.id); });
+build();
+if (!getHash()) setupPassword();
+</script>
+</body>
+</html>
